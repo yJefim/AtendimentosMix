@@ -1,0 +1,19 @@
+Ao carregar o site por padrão pegue sempre o ano atual e o mês anterior ao vigente.
+
+Ao selecionar mais de um mês, quero que retire a mensagem "Nesse período nosso NPS caiu ↓ 0,90% em relação ao período anterior (10/2026). 😓" da tela e ao invés disso crie abaixo um novo card com o comparativo dos meses e/ou trimestres comparados.
+
+Na legenda de NPS,
+■ Promotores 4.917
+■ Detratores 123
+Ajuste as cores para que reflitam exatamente o que está sendo mostrado no gráfico.
+
+Adicione a logo abaixo ao site e ao fivecon.
+
+Aumente em 1.5x o tamanho da logo nos textos, Atendimentos, Avaliados, Promotores e Detratores, adicione também ícones que remetam aos textos acima.
+
+Aumente em 1.3x o tamanho da fonte dos valores e também o nome dos atendentes em 'quantidade de atendimento', deixe também a legenda de quantidade de atendimento com inicial maiúscula, quero que mostre os valores de atendimento e também de atendimentos avaliados em 'quantidade de atendimento'.
+
+Aumente em 1.3x o tamanho da fonte dos valores e também o nome dos atendentes em 'notas de atendimento'
+
+Permita que o card que mostra os avaliados seja utilizado como interatividade.
+
