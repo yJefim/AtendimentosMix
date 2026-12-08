@@ -1,0 +1,18 @@
+﻿// Rode no DAX Studio (gratuito) conectado ao seu modelo e exporte o resultado como CSV para "dados.csv".
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        Dados[Data Inicial],
+        Dados[Atendente],
+        "Atendimentos", COUNT(Dados[Nome]),
+        "Promotores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Promotor"),
+        "Detratores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Detrator"),
+        "Nota5", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "5"),
+        "Nota4", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "4"),
+        "Nota3", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "3"),
+        "Nota2", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "2"),
+        "Nota1", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "1")
+    ),
+    Dados[Atendente] IN {"Arnaldo", "Jeferson", "Wendel", "Jonathan", "Jackson", "Eliabe", "Mayanne", "Ruan", "Fabio"}
+)
+ORDER BY Dados[Data Inicial], Dados[Atendente]
