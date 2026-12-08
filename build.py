@@ -18,7 +18,7 @@ def key(h):
     return re.sub(r'[^a-z0-9]', '', h)
 AGG = {'datainicial':'d','data':'d','atendente':'t','atendimentos':'a','promotores':'p','detratores':'x',
        'nota5':'5','nota4':'4','nota3':'3','nota2':'2','nota1':'1'}
-RAW = {'datainicial':'d','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M'}
+RAW = {'datainicial':'d','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M','sistemas':'S','motivo':'O'}
 MESES = {'janeiro':1,'fevereiro':2,'marco':3,'abril':4,'maio':5,'junho':6,'julho':7,'agosto':8,'setembro':9,'outubro':10,'novembro':11,'dezembro':12}
 def day(s):
     m = re.search(r'(\d{1,2}) de (\w+) de (\d{4})', unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode().lower())
@@ -51,23 +51,24 @@ if set('dtapx54321') <= set(filter(None, agg_cols)):
         d = dict(zip(agg_cols, r)); iso = day(d['d'])
         if not iso: ign += 1; continue
         if ATENDENTES and d['t'].strip() not in ATENDENTES: continue
-        rows.append([iso, d['t'].strip()] + [num(d[k]) for k in 'apx54321'])
+        rows.append([iso, d['t'].strip()] + [num(d[k]) for k in 'apx54321'] + ['(Em branco)', '(Em branco)'])
 elif set('dtNPM') <= set(filter(None, raw_cols)):
     print('Formato: tabela Dados completa (agregando por dia e atendente)')
     acc = defaultdict(lambda: [0] * 8)
+    SO = lambda v: (v or '').strip() or '(Em branco)'
     for r in rd:
         if not any(r): continue
         d = dict(zip(raw_cols, r)); iso = day(d.get('d', ''))
         t = d.get('t', '').strip()
         if not iso or not t: ign += 1; continue
         if ATENDENTES and t not in ATENDENTES: continue
-        a = acc[(iso, t)]
+        a = acc[(iso, t, SO(d.get('S')), SO(d.get('O')))]
         if d.get('M', '').strip(): a[0] += 1
         nps = d.get('P', '').strip().lower()
         a[1] += nps == 'promotor'; a[2] += nps == 'detrator'
         n = d.get('N', '').strip()
         if n.replace('.0', '') in '12345' and n: a[3 + 5 - int(n.replace('.0', ''))] += 1
-    rows = [[i, t] + v for (i, t), v in sorted(acc.items())]
+    rows = [[i, t] + v + [so, mo] for (i, t, so, mo), v in sorted(acc.items())]
 else:
     raise SystemExit(f'Não reconheci as colunas. Preciso de: Data Inicial, Atendente, Nota do Atendimento, NPS, Nome.\nCabeçalho encontrado: {cab}')
 if not rows: raise SystemExit('Nenhuma linha válida (confira os nomes em ATENDENTES no topo do build.py).')
@@ -86,7 +87,11 @@ while True:
     print(f'OK: "{u}" cadastrado. Digite outro usuário ou pressione Enter para terminar.')
 if not users: raise SystemExit('Nenhum usuário informado.')
 K, iv = secrets.token_bytes(32), secrets.token_bytes(12)
-ct = AESGCM(K).encrypt(iv, json.dumps(rows, separators=(',', ':')).encode(), None)
+dims = [{}, {}, {}]
+ix = lambda k, v: dims[k].setdefault(v, len(dims[k]))
+enc = [[r[0], ix(0, r[1])] + r[2:10] + [ix(1, r[10]), ix(2, r[11])] for r in rows]
+payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
+ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)
 out = {'it': IT, 'u': {}, 'i': b64(iv), 'c': b64(ct)}
 for u, p in users.items():
     s, i = secrets.token_bytes(16), secrets.token_bytes(12)
