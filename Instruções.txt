@@ -1,19 +1,9 @@
-Ao carregar o site por padrão pegue sempre o ano atual e o mês anterior ao vigente.
+Na aba Tempos.
+Quando for selecionado o filtro por dia quero que nos gráficos de valores a variação seja calculada por dia também, ou seja, a diferença de um dia para outro.
 
-Ao selecionar mais de um mês, quero que retire a mensagem "Nesse período nosso NPS caiu ↓ 0,90% em relação ao período anterior (10/2026). 😓" da tela e ao invés disso crie abaixo um novo card com o comparativo dos meses e/ou trimestres comparados.
+Coloque também uma opção de Drill Down que dê pra ver quando for selecionado dias de meses diferentes, exemplo.
 
-Na legenda de NPS,
-■ Promotores 4.917
-■ Detratores 123
-Ajuste as cores para que reflitam exatamente o que está sendo mostrado no gráfico.
+20/10 até 11/11. No relatório deverá mostrar os dias 20 a 31/10 e 01 a 11/11
+Podendo ser resumido a variação do período selecionado de Outubro em comparação com o período selecionado de novembro ou variação por dia desses períodos selecionados.
 
-Adicione a logo abaixo ao site e ao fivecon.
-
-Aumente em 1.5x o tamanho da logo nos textos, Atendimentos, Avaliados, Promotores e Detratores, adicione também ícones que remetam aos textos acima.
-
-Aumente em 1.3x o tamanho da fonte dos valores e também o nome dos atendentes em 'quantidade de atendimento', deixe também a legenda de quantidade de atendimento com inicial maiúscula, quero que mostre os valores de atendimento e também de atendimentos avaliados em 'quantidade de atendimento'.
-
-Aumente em 1.3x o tamanho da fonte dos valores e também o nome dos atendentes em 'notas de atendimento'
-
-Permita que o card que mostra os avaliados seja utilizado como interatividade.
-
+Outro ponto que está me incomodando, toda vez que rodo o construtor tenho que ficar criando um novo usuário e senha, é possível criar as senhas criptografadas e deixarem armazenadas de uma forma sem precisar ficar digitando? Quero também que implemente senhas menores com o mínimo de 4 dígitos.
