@@ -88,11 +88,31 @@ while True:
     users[u] = p
     print(f'OK: "{u}" cadastrado. Digite outro usuário ou pressione Enter para terminar.')
 if not users: raise SystemExit('Nenhum usuário informado.')
+# --- tempos (TME/TMA/TMR) opcional: tempos.csv gerado por consulta_tempos.dax ---
+tpath = sys.argv[2] if len(sys.argv) > 2 else 'tempos.csv'
+tnames, trows = {}, []
+if os.path.exists(tpath):
+    tx = open(tpath, encoding='utf-8-sig').read()
+    td = max(',;\t', key=lambda c: tx.splitlines()[0].count(c))
+    r2 = csv.reader(io.StringIO(tx, newline=''), delimiter=td)
+    M2 = {'mes': 'm', 'atendente': 't', 'agente': 't', 'finalizados': 'f', 'tmeseg': 'e', 'tmaseg': 'a', 'tmrseg': 'r'}
+    h2 = [M2.get(key(h)) for h in next(r2)]
+    if not set('mtfear') <= set(filter(None, h2)): raise SystemExit(f'tempos.csv: colunas não reconhecidas. Preciso de Mes, Atendente, Finalizados, TME_seg, TMA_seg, TMR_seg. Encontrei: {h2}')
+    sec = lambda v: None if not (v or '').strip() else int(float(v.strip().replace(',', '.')))
+    for r in r2:
+        if not any(r): continue
+        d = dict(zip(h2, r)); iso = day(d['m'])
+        if not iso: continue
+        trows.append([iso[:7], tnames.setdefault(d['t'].strip(), len(tnames)), num(d['f']), sec(d['e']), sec(d['a']), sec(d['r'])])
+    print(f'{len(trows)} linhas de tempos | {len(tnames)} atendentes | {min(r[0] for r in trows)} a {max(r[0] for r in trows)}')
+else:
+    print('Aviso: tempos.csv não encontrado, a aba Tempos ficará sem dados (use consulta_tempos.dax).')
 K, iv = secrets.token_bytes(32), secrets.token_bytes(12)
 dims = [{}, {}, {}]
 ix = lambda k, v: dims[k].setdefault(v, len(dims[k]))
 enc = [[r[0], ix(0, r[1])] + r[2:10] + [ix(1, r[10]), ix(2, r[11])] for r in rows]
 payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
+if trows: payload['ta'] = list(tnames); payload['tp'] = trows
 ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)
 out = {'it': IT, 'u': {}, 'i': b64(iv), 'c': b64(ct)}
 for u, p in users.items():

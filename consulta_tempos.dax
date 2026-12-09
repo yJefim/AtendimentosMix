@@ -1,0 +1,13 @@
+// Rode no DAX Studio (Home > Output > File > Run) e salve como "tempos.csv" na mesma pasta do build.py.
+// Traz TME, TMA e TMR (em segundos) por atendente e mês, da tabela TMExTMAxTMR.
+EVALUATE
+SELECTCOLUMNS(
+    TMExTMAxTMR,
+    "Mes", TMExTMAxTMR[Mês],
+    "Atendente", TMExTMAxTMR[Agente],
+    "Finalizados", TMExTMAxTMR[Finalizados],
+    "TME_seg", IF(ISBLANK(TMExTMAxTMR[TME]), BLANK(), ROUND(TMExTMAxTMR[TME] * 86400, 0)),
+    "TMA_seg", IF(ISBLANK(TMExTMAxTMR[TMA]), BLANK(), ROUND(TMExTMAxTMR[TMA] * 86400, 0)),
+    "TMR_seg", IF(ISBLANK(TMExTMAxTMR[TMR]), BLANK(), ROUND(TMExTMAxTMR[TMR] * 86400, 0))
+)
+ORDER BY [Mes], [Atendente]
