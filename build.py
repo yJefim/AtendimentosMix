@@ -152,6 +152,11 @@ if not hraw and os.path.exists(hpath):
     print(f'{len(hraw)} linhas de horários | {len({r[2] for r in hraw})} setores | {min(r[0] for r in hraw)} a {max(r[0] for r in hraw)}')
 elif not hraw:
     print('Aviso: horarios.csv não encontrado, a aba Horários ficará sem dados (use consulta_unica.dax).')
+print('\n=== RESUMO DO QUE ENTROU NO SITE ===')
+print(f'Visão Geral/Curvas: {len(rows)} linhas   |   Tempos: {len(trows)} linhas   |   Horários: {len(hraw)} linhas')
+if not hraw: print('ATENÇÃO: sem dados de HORÁRIOS. A aba Horários ficará vazia. Use o dados.csv gerado pela consulta_unica.dax (precisa ter a coluna Tipo).')
+if not trows: print('ATENÇÃO: sem dados de TEMPOS. A aba Tempos ficará vazia. Use o dados.csv gerado pela consulta_unica.dax (precisa ter a coluna Tipo).')
+print()
 K, iv = secrets.token_bytes(32), secrets.token_bytes(12)
 dims = [{}, {}, {}, {}]
 ix = lambda k, v: dims[k].setdefault(v, len(dims[k]))

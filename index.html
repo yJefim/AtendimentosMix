@@ -147,7 +147,7 @@ $('vw').onclick=e=>{const b=e.target.closest('[data-v]');if(b){S3.v=b.dataset.v;
 dd('f_n',['Geral',...TN],S3.t,page3);
 $('lp3').onclick=()=>{S3.t.clear();clrP(S3,'3');sy.forEach(f=>f());page3()}}
 function page3(){if(!S3.y)return;syncP(S3,'3');$('k3a').textContent=fmt(sum(R.filter(r=>inP(S3,r[0])).map(r=>r[2])));
-if(!TN.length){['t_e','t_a','t_r','t_q'].forEach(i=>$(i).innerHTML='<p>Sem dados de tempos. Rode consulta_tempos.dax, salve como tempos.csv e execute o build.py de novo.</p>');return}
+if(!TN.length){['t_e','t_a','t_r','t_q'].forEach(i=>$(i).innerHTML='<p>Este data.enc.json não tem dados de tempos. Gere o dados.csv com a consulta_unica.dax, rode o build.py, suba o novo data.enc.json e atualize a página com Ctrl+F5.</p>');return}
 document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===S3.v));document.querySelectorAll('[data-g]').forEach(b=>b.classList.toggle('on',b.dataset.g===S3.g));
 $('gw').style.display=$('tw').style.display=S3.v==='l'?'block':'none';
 if(S3.v==='l'){mline('t_e','e');mline('t_a','a');mline('t_r','r')}else{tab3('t_e','e','TME');tab3('t_a','a','TMA');tab3('t_r','r','TMR')}qtab()}
@@ -169,7 +169,7 @@ X.forEach((p,i)=>{o+=`<text x="${gx(i)}" y="${H-10}" text-anchor="middle" font-s
 
 let H=[],S4={y:'',m:new Set(),f:'',u:'',st:new Set(),tc:new Set(),mt:new Set(),d:'t',h:'s'};
 function prepH(P){H=(P.hr||[]).map(r=>({d:r[0],t:P.t[r[1]],s:P.st[r[2]],m:P.m[r[3]],hs:r[4],ha:r[5],n:r[6]}))}
-function init4(){if(!H.length){$('pg4').innerHTML='<p style="padding:22px">Sem dados de horários. Rode consulta_horarios.dax, salve como horarios.csv e execute o build.py de novo.</p>';return}
+function init4(){if(!H.length){$('pg4').innerHTML='<p style="padding:22px">Este data.enc.json não tem dados de horários. Gere o dados.csv com a consulta_unica.dax, rode o build.py, suba o novo data.enc.json e atualize a página com Ctrl+F5.</p>';return}
 const yrs=[...new Set(H.map(r=>r.d.slice(0,4)))].sort().reverse(),u=k=>[...new Set(H.map(r=>r[k]))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
 perF(S4,'4',yrs,page4);dd('f_st',u('s'),S4.st,page4);dd('f_tc',u('t'),S4.tc,page4);dd('f_mt',u('m'),S4.mt,page4);
 $('hd').innerHTML='<button class="chip on" data-d="t">Técnico</button><button class="chip" data-d="s">Setor</button><button class="chip" data-d="m">Motivo</button>';$('hm').innerHTML='<button class="chip on" data-h="s">Solicitação</button><button class="chip" data-h="a">Atendimento</button>';
