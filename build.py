@@ -17,7 +17,8 @@ def key(h):
     h = unicodedata.normalize('NFKD', h).encode('ascii', 'ignore').decode().lower()
     return re.sub(r'[^a-z0-9]', '', h)
 AGG = {'datainicial':'d','data':'d','atendente':'t','atendimentos':'a','promotores':'p','detratores':'x',
-       'nota5':'5','nota4':'4','nota3':'3','nota2':'2','nota1':'1'}
+       'nota5':'5','nota4':'4','nota3':'3','nota2':'2','nota1':'1','sistemas':'S','motivo':'O'}
+SO = lambda v: (v or '').strip() or '(Em branco)'
 RAW = {'datainicial':'d','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M','sistemas':'S','motivo':'O'}
 MESES = {'janeiro':1,'fevereiro':2,'marco':3,'abril':4,'maio':5,'junho':6,'julho':7,'agosto':8,'setembro':9,'outubro':10,'novembro':11,'dezembro':12}
 def day(s):
@@ -51,11 +52,10 @@ if set('dtapx54321') <= set(filter(None, agg_cols)):
         d = dict(zip(agg_cols, r)); iso = day(d['d'])
         if not iso: ign += 1; continue
         if ATENDENTES and d['t'].strip() not in ATENDENTES: continue
-        rows.append([iso, d['t'].strip()] + [num(d[k]) for k in 'apx54321'] + ['(Em branco)', '(Em branco)'])
+        rows.append([iso, d['t'].strip()] + [num(d[k]) for k in 'apx54321'] + [SO(d.get('S')), SO(d.get('O'))])
 elif set('dtNPM') <= set(filter(None, raw_cols)):
     print('Formato: tabela Dados completa (agregando por dia e atendente)')
     acc = defaultdict(lambda: [0] * 8)
-    SO = lambda v: (v or '').strip() or '(Em branco)'
     for r in rd:
         if not any(r): continue
         d = dict(zip(raw_cols, r)); iso = day(d.get('d', ''))
@@ -74,6 +74,8 @@ else:
 if not rows: raise SystemExit('Nenhuma linha válida (confira os nomes em ATENDENTES no topo do build.py).')
 nomes = sorted({r[1] for r in rows})
 print(f'{len(rows)} linhas | {min(r[0] for r in rows)} a {max(r[0] for r in rows)} | {len(nomes)} atendentes: {", ".join(nomes)}' + (f' | {ign} linhas ignoradas' if ign else ''))
+print(f'{len({r[10] for r in rows})} sistemas | {len({r[11] for r in rows})} motivos encontrados')
+if {r[10] for r in rows} == {'(Em branco)'}: print('ATENÇÃO: nenhum Sistema/Motivo no arquivo. Use a tabela Dados completa (com as colunas Sistemas e Motivo), não a consulta agregada.')
 users = {}
 print('\nCadastro de acessos. A senha NÃO aparece enquanto você digita (é normal).')
 while True:

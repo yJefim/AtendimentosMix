@@ -79,7 +79,7 @@ const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&qu
 let S2={y:'',t:new Set(),s:new Set(),m:new Set()},sy=[];
 function route(){const p=location.hash==='#curvas'?'curvas':'geral';$('pg1').style.display=p==='geral'?'block':'none';$('pg2').style.display=p==='curvas'?'flex':'none';$('app').classList.toggle('fit',p==='curvas');
 document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===p));if(p==='curvas')page2()}
-function dd(id,vals,set){const el=$(id);el.innerHTML=`<details class="dd"><summary></summary><div class="ddl">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}"> ${esc(v)}</label>`).join('')}</div></details>`;
+function dd(id,vals,set){const el=$(id);if(vals.length<2&&!vals[0]){el.innerHTML='<span style="font-size:12px;opacity:.85;display:block;max-width:230px">Indisponível: gere o data.enc.json de novo com a tabela Dados completa (build.py).</span>';return}el.innerHTML=`<details class="dd"><summary></summary><div class="ddl">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}"> ${esc(v)}</label>`).join('')}</div></details>`;
 const sy1=()=>{el.querySelector('summary').textContent=set.size?(set.size===1?[...set][0]:set.size+' selecionados'):'Todos';el.querySelectorAll('input').forEach(i=>i.checked=set.has(i.value))};
 sy1();sy.push(sy1);el.onchange=e=>{e.target.checked?set.add(e.target.value):set.delete(e.target.value);sy1();page2()}}
 function init2(yrs){const u=c=>[...new Set(R.map(r=>r[c]))].sort((a,b)=>a.localeCompare(b,'pt-BR'));

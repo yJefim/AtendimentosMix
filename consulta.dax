@@ -1,9 +1,12 @@
-﻿// Rode no DAX Studio (gratuito) conectado ao seu modelo e exporte o resultado como CSV para "dados.csv".
+// Rode no DAX Studio (gratuito) conectado ao seu modelo e exporte o resultado como CSV para "dados.csv".
+// Home > Output > File > Run. Agora inclui Sistemas e Motivo (necessários para a aba Curvas).
 EVALUATE
 CALCULATETABLE(
     SUMMARIZECOLUMNS(
         Dados[Data Inicial],
         Dados[Atendente],
+        Dados[Sistemas],
+        Dados[Motivo],
         "Atendimentos", COUNT(Dados[Nome]),
         "Promotores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Promotor"),
         "Detratores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Detrator"),
@@ -15,4 +18,4 @@ CALCULATETABLE(
     ),
     Dados[Atendente] IN {"Arnaldo", "Jeferson", "Wendel", "Jonathan", "Jackson", "Eliabe", "Mayanne", "Ruan", "Fabio"}
 )
-ORDER BY Dados[Data Inicial], Dados[Atendente]
+ORDER BY Dados[Data Inicial], Dados[Atendente], Dados[Sistemas], Dados[Motivo]
