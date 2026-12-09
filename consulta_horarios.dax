@@ -1,0 +1,16 @@
+// Rode no DAX Studio (Home > Output > File > Run) e salve como "horarios.csv" na mesma pasta do build.py.
+// Traz os atendimentos por data, atendente, setor (Departamento), motivo, hora da solicitação e hora do atendimento.
+EVALUATE
+CALCULATETABLE(
+    SUMMARIZECOLUMNS(
+        Dados[Data Inicial],
+        Dados[Atendente],
+        Dados[Departamento],
+        Dados[Motivo],
+        Dados[Hora Solic],
+        Dados[Hora Atend],
+        "Atendimentos", COUNT(Dados[Nome])
+    ),
+    Dados[Atendente] IN {"Arnaldo", "Jeferson", "Wendel", "Jonathan", "Jackson", "Eliabe", "Mayanne", "Ruan", "Fabio"}
+)
+ORDER BY Dados[Data Inicial], Dados[Atendente]

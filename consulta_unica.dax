@@ -1,0 +1,43 @@
+// CONSULTA ÚNICA — gera UM só CSV com tudo (Visão Geral, Curvas, Tempos e Horários).
+// No DAX Studio: Home > Output > File > Run. Salve como "dados.csv" na pasta do build.py.
+// Linhas Tipo = D (atendimentos por dia/atendente/sistema/setor/motivo/hora) e Tipo = T (TME/TMA/TMR por atendente e mês).
+EVALUATE
+VAR Tecnicos = {"Arnaldo", "Jeferson", "Wendel", "Jonathan", "Jackson", "Eliabe", "Mayanne", "Ruan", "Fabio"}
+VAR D =
+    SELECTCOLUMNS(
+        CALCULATETABLE(
+            SUMMARIZECOLUMNS(
+                Dados[Data Inicial], Dados[Atendente], Dados[Sistemas], Dados[Departamento],
+                Dados[Motivo], Dados[Hora Solic], Dados[Hora Atend],
+                "Atendimentos", COUNT(Dados[Nome]),
+                "Promotores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Promotor"),
+                "Detratores", CALCULATE(COUNTROWS(Dados), Dados[NPS] = "Detrator"),
+                "Nota5", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "5"),
+                "Nota4", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "4"),
+                "Nota3", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "3"),
+                "Nota2", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "2"),
+                "Nota1", CALCULATE(COUNTROWS(Dados), Dados[Nota do Atendimento] = "1")
+            ),
+            Dados[Atendente] IN Tecnicos
+        ),
+        "Tipo", "D", "Data", Dados[Data Inicial], "Atendente", Dados[Atendente],
+        "Sistema", Dados[Sistemas], "Setor", Dados[Departamento], "Motivo", Dados[Motivo],
+        "HoraSolic", Dados[Hora Solic], "HoraAtend", Dados[Hora Atend],
+        "Atendimentos", [Atendimentos], "Promotores", [Promotores], "Detratores", [Detratores],
+        "Nota5", [Nota5], "Nota4", [Nota4], "Nota3", [Nota3], "Nota2", [Nota2], "Nota1", [Nota1],
+        "Finalizados", 0, "TME_seg", -1, "TMA_seg", -1, "TMR_seg", -1
+    )
+VAR T =
+    SELECTCOLUMNS(
+        TMExTMAxTMR,
+        "Tipo", "T", "Data", TMExTMAxTMR[Mês], "Atendente", TMExTMAxTMR[Agente],
+        "Sistema", "", "Setor", "", "Motivo", "", "HoraSolic", "", "HoraAtend", "",
+        "Atendimentos", 0, "Promotores", 0, "Detratores", 0,
+        "Nota5", 0, "Nota4", 0, "Nota3", 0, "Nota2", 0, "Nota1", 0,
+        "Finalizados", TMExTMAxTMR[Finalizados],
+        "TME_seg", IF(ISBLANK(TMExTMAxTMR[TME]), -1, ROUND(TMExTMAxTMR[TME] * 86400, 0)),
+        "TMA_seg", IF(ISBLANK(TMExTMAxTMR[TMA]), -1, ROUND(TMExTMAxTMR[TMA] * 86400, 0)),
+        "TMR_seg", IF(ISBLANK(TMExTMAxTMR[TMR]), -1, ROUND(TMExTMAxTMR[TMR] * 86400, 0))
+    )
+RETURN
+    UNION(D, T)

@@ -45,7 +45,33 @@ cab = next(rd)
 ks = [key(h) for h in cab]
 agg_cols = [AGG.get(k) for k in ks]; raw_cols = [RAW.get(k) for k in ks]
 rows, ign = [], 0
-if set('dtapx54321') <= set(filter(None, agg_cols)):
+tnames, trows, hraw = {}, [], []
+def hh(v):
+    try: return int(float((v or '').strip()))
+    except ValueError: return -1
+CMB = {'tipo': 'T', 'data': 'd', 'atendente': 't', 'sistema': 'S', 'setor': 'D', 'motivo': 'O', 'horasolic': 'hs', 'horaatend': 'ha', 'atendimentos': 'a', 'promotores': 'p', 'detratores': 'x',
+       'nota5': '5', 'nota4': '4', 'nota3': '3', 'nota2': '2', 'nota1': '1', 'finalizados': 'f', 'tmeseg': 'e', 'tmaseg': 'A', 'tmrseg': 'r'}
+if 'tipo' in ks:
+    print('Formato: arquivo único (Tipo D = atendimentos, Tipo T = tempos)')
+    cc = [CMB.get(k) for k in ks]
+    acc, hac = defaultdict(lambda: [0] * 8), defaultdict(int)
+    sec = lambda v: None if not (v or '').strip() or float(v.strip().replace(',', '.')) < 0 else int(float(v.strip().replace(',', '.')))
+    for r in rd:
+        if not any(r): continue
+        d = dict(zip(cc, r)); iso = day(d.get('d', '')); tp = d.get('T', '').strip().upper(); t = d.get('t', '').strip()
+        if tp == 'D':
+            if not iso or not t: ign += 1; continue
+            if ATENDENTES and t not in ATENDENTES: continue
+            nums = [num(d[k]) for k in 'apx54321']
+            a = acc[(iso, t, SO(d['S']), SO(d['O']))]
+            for i, v in enumerate(nums): a[i] += v
+            hac[(iso, t, SO(d['D']), SO(d['O']), hh(d['hs']), hh(d['ha']))] += nums[0]
+        elif tp == 'T' and iso and t:
+            trows.append([iso[:7], tnames.setdefault(t, len(tnames)), num(d['f']), sec(d['e']), sec(d['A']), sec(d['r'])])
+    rows = [[i, t] + v + [s, o] for (i, t, s, o), v in sorted(acc.items())]
+    hraw = [[i, t, st, mo, h1, h2, n] for (i, t, st, mo, h1, h2), n in sorted(hac.items())]
+    print(f'{len(trows)} linhas de tempos | {len(hraw)} linhas de horários')
+elif set('dtapx54321') <= set(filter(None, agg_cols)):
     print('Formato: consulta agregada')
     for r in rd:
         if not any(r): continue
@@ -90,8 +116,7 @@ while True:
 if not users: raise SystemExit('Nenhum usuário informado.')
 # --- tempos (TME/TMA/TMR) opcional: tempos.csv gerado por consulta_tempos.dax ---
 tpath = sys.argv[2] if len(sys.argv) > 2 else 'tempos.csv'
-tnames, trows = {}, []
-if os.path.exists(tpath):
+if not trows and os.path.exists(tpath):
     tx = open(tpath, encoding='utf-8-sig').read()
     td = max(',;\t', key=lambda c: tx.splitlines()[0].count(c))
     r2 = csv.reader(io.StringIO(tx, newline=''), delimiter=td)
@@ -105,14 +130,36 @@ if os.path.exists(tpath):
         if not iso: continue
         trows.append([iso[:7], tnames.setdefault(d['t'].strip(), len(tnames)), num(d['f']), sec(d['e']), sec(d['a']), sec(d['r'])])
     print(f'{len(trows)} linhas de tempos | {len(tnames)} atendentes | {min(r[0] for r in trows)} a {max(r[0] for r in trows)}')
-else:
-    print('Aviso: tempos.csv não encontrado, a aba Tempos ficará sem dados (use consulta_tempos.dax).')
+elif not trows:
+    print('Aviso: tempos.csv não encontrado, a aba Tempos ficará sem dados (use consulta_unica.dax).')
+# --- horários opcional: horarios.csv gerado por consulta_horarios.dax ---
+hpath = sys.argv[3] if len(sys.argv) > 3 else 'horarios.csv'
+if not hraw and os.path.exists(hpath):
+    hx = open(hpath, encoding='utf-8-sig').read()
+    hd = max(',;\t', key=lambda c: hx.splitlines()[0].count(c))
+    r3 = csv.reader(io.StringIO(hx, newline=''), delimiter=hd)
+    M3 = {'datainicial': 'd', 'data': 'd', 'atendente': 't', 'departamento': 's', 'setor': 's', 'motivo': 'o', 'horasolic': 'hs', 'horasolicitacao': 'hs', 'horaatend': 'ha', 'horaatendido': 'ha', 'atendimentos': 'n'}
+    h3 = [M3.get(key(h)) for h in next(r3)]
+    if not {'d', 't', 's', 'o', 'hs', 'ha', 'n'} <= set(filter(None, h3)): raise SystemExit(f'horarios.csv: colunas não reconhecidas ({h3}). Use consulta_horarios.dax.')
+    def hh(v):
+        try: return int(float((v or '').strip()))
+        except ValueError: return -1
+    for r in r3:
+        if not any(r): continue
+        d = dict(zip(h3, r)); iso = day(d['d'])
+        if not iso or (ATENDENTES and d['t'].strip() not in ATENDENTES): continue
+        hraw.append([iso, d['t'].strip(), SO(d['s']), SO(d['o']), hh(d['hs']), hh(d['ha']), num(d['n'])])
+    print(f'{len(hraw)} linhas de horários | {len({r[2] for r in hraw})} setores | {min(r[0] for r in hraw)} a {max(r[0] for r in hraw)}')
+elif not hraw:
+    print('Aviso: horarios.csv não encontrado, a aba Horários ficará sem dados (use consulta_unica.dax).')
 K, iv = secrets.token_bytes(32), secrets.token_bytes(12)
-dims = [{}, {}, {}]
+dims = [{}, {}, {}, {}]
 ix = lambda k, v: dims[k].setdefault(v, len(dims[k]))
 enc = [[r[0], ix(0, r[1])] + r[2:10] + [ix(1, r[10]), ix(2, r[11])] for r in rows]
+henc = [[r[0], ix(0, r[1]), ix(3, r[2]), ix(2, r[3]), r[4], r[5], r[6]] for r in hraw]
 payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
 if trows: payload['ta'] = list(tnames); payload['tp'] = trows
+if henc: payload['hr'] = henc; payload['st'] = list(dims[3])
 ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)
 out = {'it': IT, 'u': {}, 'i': b64(iv), 'c': b64(ct)}
 for u, p in users.items():
