@@ -81,7 +81,7 @@ function applyWD(){R=WD.size?R0.filter(r=>WD.has(wdOf(r[0]))):R0;H=WD.size?H0.fi
 function enter(P){PP=P;R0=R=dec(P);prepT(P);prepH(P);H0=H;prepC(P);start();$('wd').style.display='flex';$('wdc').innerHTML=WN.map(([n,l])=>`<button class="chip" data-w="${n}">${l}</button>`).join('')+'<button class="chip" data-w="x">Todos</button>';$('wdc').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;if(b.dataset.w==='x')WD.clear();else{const w=+b.dataset.w;WD.has(w)?WD.delete(w):WD.add(w)}applyWD()};let last=0;const tick=()=>{const n=Date.now();if(n-last>3000){last=n;SS.s('pt',String(n))}};
 ['mousemove','mousedown','keydown','scroll','touchstart','click'].forEach(e=>addEventListener(e,tick,{passive:true}));
 const chk=()=>{if(Date.now()-(+SS.g('pt')||0)>IDLE)logout(true)};setInterval(chk,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})}
-function logout(idle){SS.r('pk');SS.r('pt');if(idle)SS.s('msg','Sessão encerrada por 30 minutos de inatividade. Entre novamente.');location.reload()}
+function logout(idle){SS.r('pk');SS.r('pt');if(idle)SS.s('msg','Sessão encerrada por 30 minutos de inatividade. Entre novamente.');location.replace('https://yjefim.github.io/AtendimentosMix/')}
 (async()=>{const k=SS.g('pk'),m=SS.g('msg');if(m){SS.r('msg');$('err').textContent=m}
 if(!k)return;if(Date.now()-(+SS.g('pt')||0)>IDLE){SS.r('pk');SS.r('pt');$('err').textContent='Sessão encerrada por 30 minutos de inatividade. Entre novamente.';return}
 $('login').style.visibility='hidden';
