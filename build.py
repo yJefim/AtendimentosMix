@@ -71,7 +71,7 @@ cab = next(rd)
 ks = [key(h) for h in cab]
 agg_cols = [AGG.get(k) for k in ks]; raw_cols = [RAW.get(k) for k in ks]
 rows, ign = [], 0
-tnames, trows, hraw, tdaily = {}, [], [], []
+tnames, trows, hraw, tdaily, crow = {}, [], [], [], []
 def hh(v):
     try: return int(float((v or '').strip()))
     except ValueError: return -1
@@ -110,6 +110,7 @@ elif set('dtapx54321') <= set(filter(None, agg_cols)):
 elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
     print('Formato: Dados.csv bruto / tabela Dados (tudo calculado aqui)')
     acc, hac = defaultdict(lambda: [0] * 8), defaultdict(int)
+    cac = defaultdict(lambda: [0, 0, 0, 0])  # por (dia, atendente, cliente): atend., avaliados, positivas, negativas
     tdd = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0])  # f, soma e, n e, soma A, n A, soma r, n r
     webchat = semdata = 0
     for r in rd:
@@ -133,6 +134,12 @@ elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
         if n in ('4', '5'): a[1] += 1
         elif n in ('1', '2', '3'): a[2] += 1
         if n in ('1', '2', '3', '4', '5'): a[3 + 5 - int(n)] += 1
+        nome = ' '.join((d.get('M') or '').split())
+        if nome:
+            c = cac[(iso, t, nome)]; c[0] += 1
+            if n in ('1', '2', '3', '4', '5'): c[1] += 1
+            if n in ('4', '5'): c[2] += 1
+            elif n in ('1', '2', '3'): c[3] += 1
         hs = hh(d['hs']) if d.get('hs') not in (None, '') else hora(d.get('ds'))
         ha = hh(d['ha']) if d.get('ha') not in (None, '') else hora(d.get('d'))
         hac[(iso, t, SO(d.get('D')), SO(mot), hs, ha)] += cnt
@@ -143,6 +150,8 @@ elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
                 if v: x[iv] += minseg(v); x[ic] += 1
     rows = [[i, t] + v + [so, mo] for (i, t, so, mo), v in sorted(acc.items())]
     hraw = [[i, t, st, mo, h1, h2, n] for (i, t, st, mo, h1, h2), n in sorted(hac.items())]
+    crow = [[i, t, nm] + v for (i, t, nm), v in sorted(cac.items())]
+    print(f'{len(crow)} linhas dia x atendente x cliente | {len({r[2] for r in crow})} clientes')
     tdaily = [[i, t, x[0], round(x[1] / x[2]) if x[2] else None, round(x[3] / x[4]) if x[4] else None, round(x[5] / x[6]) if x[6] else None] for (i, t), x in sorted(tdd.items())]
     print(f'{len(tdaily)} dias x atendente com tempos | {len(hraw)} linhas de horários' + (f' | {webchat} linhas Webchat ignoradas' if webchat else '') + (f' | {semdata} sem data de solicitação ignoradas' if semdata else ''))
     if not any(r[4] is not None for r in tdaily): print('ATENÇÃO: o arquivo não tem as colunas de tempo (Tempo de Espera/Atendimento/Resposta) ou a coluna Status. A aba Tempos não terá variação diária.'); tdaily = []
@@ -225,10 +234,13 @@ henc = [[r[0], ix(0, r[1]), ix(3, r[2]), ix(2, r[3]), r[4], r[5], r[6]] for r in
 if tdaily:
     full = {n.split(' ')[0].title(): n for n in tnames}
     tdenc = [[r[0], tnames.setdefault(full.get(r[1], r[1]), len(tnames))] + r[2:] for r in tdaily]
+cn = {}
+cenc = [[r[0], cn.setdefault(r[2], len(cn)), ix(0, r[1])] + r[3:] for r in crow]
 payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
 if trows: payload['tp'] = trows
 if trows or tdaily: payload['ta'] = list(tnames)
 if tdaily: payload['td'] = tdenc
+if cenc: payload['cl'] = cenc; payload['cn'] = list(cn)
 if henc: payload['hr'] = henc; payload['st'] = list(dims[3])
 ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)
 out = {'it': IT, 'u': {}, 'i': b64(iv), 'c': b64(ct)}
