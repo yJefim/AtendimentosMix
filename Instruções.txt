@@ -1,9 +1,0 @@
-Na aba Tempos.
-Quando for selecionado o filtro por dia quero que nos gráficos de valores a variação seja calculada por dia também, ou seja, a diferença de um dia para outro.
-
-Coloque também uma opção de Drill Down que dê pra ver quando for selecionado dias de meses diferentes, exemplo.
-
-20/10 até 11/11. No relatório deverá mostrar os dias 20 a 31/10 e 01 a 11/11
-Podendo ser resumido a variação do período selecionado de Outubro em comparação com o período selecionado de novembro ou variação por dia desses períodos selecionados.
-
-Outro ponto que está me incomodando, toda vez que rodo o construtor tenho que ficar criando um novo usuário e senha, é possível criar as senhas criptografadas e deixarem armazenadas de uma forma sem precisar ficar digitando? Quero também que implemente senhas menores com o mínimo de 4 dígitos.
