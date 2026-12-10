@@ -1,4 +1,6 @@
 Dados.csv
 dados.csv
 *.csv
+*.pbix
 usuarios.json
+__pycache__/
