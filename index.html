@@ -144,13 +144,13 @@ function init2(yrs){const u=c=>[...new Set(R.map(r=>r[c]))].sort((a,b)=>a.locale
 const y=String(new Date().getFullYear());S2.y=yrs.includes(y)?y:yrs[0];$('y2').innerHTML=yrs.map(v=>`<option>${v}</option>`).join('');$('y2').value=S2.y;$('y2').onchange=()=>{S2.y=$('y2').value;page2()};
 dd('f_t',u(1),S2.t);dd('f_s',SIS,S2.s);dd('f_m',u(11),S2.m);
 $('lp2').onclick=()=>{S2.t.clear();S2.s.clear();S2.m.clear();sy.forEach(f=>f());page2()}}
-function line(id,lab,ser){const el=$(id),W=Math.max(360,el.clientWidth),H=Math.max(110,el.clientHeight),fs=Math.max(13,Math.min(20,Math.round(H/22))),pl=50,pr=50,pt=fs+22,pb=fs+24,n=lab.length,all=ser.flatMap(s=>s.v);if(!n){$(id).innerHTML='<p>Sem dados para os filtros selecionados.</p>';return}
+function line(id,lab,ser){const el=$(id),W=Math.max(360,el.clientWidth),H=Math.max(110,el.clientHeight),fs=Math.max(13,Math.min(20,Math.round(H/22))),pl=50,pr=50,pt=fs+22,n=lab.length,pb=fs+24+((n>1?(W-pl-pr)/(n-1):W)<fs*1.86+10&&lab.some(l=>l.length>5)?15:0),all=ser.flatMap(s=>s.v);if(!n){$(id).innerHTML='<p>Sem dados para os filtros selecionados.</p>';return}
 const mn0=Math.min(...all),mx0=Math.max(...all),pad=((mx0-mn0)||1)*.15,mn=mn0-pad,mx=mx0+pad,X=i=>n>1?pl+i*(W-pl-pr)/(n-1):W/2,Y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb);
 let o=`<svg viewBox="0 0 ${W} ${H}" style="font-family:inherit">`;
 ser.forEach((s,k)=>{o+=`<path d="${s.v.map((v,i)=>(i?'L':'M')+X(i)+','+Y(v)).join('')}" fill="none" stroke="${s.c}" stroke-width="3"/>`;
 s.v.forEach((v,i)=>{const dn=ser.length>1?k===1:(i>0&&i<n-1&&v<s.v[i-1]&&v<s.v[i+1]);o+=`<circle cx="${X(i)}" cy="${Y(v)}" r="4.5" fill="${s.c==='#6cb8ff'?'#6cb8ff':'#0b0b4f'}"><title>${lab[i]}: ${s.f(v)}</title></circle><text x="${X(i)}" y="${Y(v)+(dn?fs+8:-10)}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#0b0b4f">${s.f(v)}</text>`})});
 const MF=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],sw=n>1?(W-pl-pr)/(n-1):W,tw=l=>l.length*fs*.62+10,sh=l=>{const m=MF.indexOf(l);if(m<0||sw>=tw(l))return l;return sw>=tw('Jan')?l.slice(0,3):String(m+1)};
-lab.forEach((l,i)=>{o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="${fs}" fill="#0b0b4f">${sh(l)}</text>`});$(id).innerHTML=o+'</svg>'}
+lab.forEach((l,i)=>{const nm=/^\d+$/.test(sh(l))&&MF.includes(l);o+=`<text x="${X(i)}" y="${nm?H-21:H-8}" text-anchor="middle" font-size="${fs}" fill="#0b0b4f">${sh(l)}</text>`;if(/^\d+$/.test(sh(l))&&MF.includes(l))o+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="${fs-4}" fill="#0b0b4f" opacity=".7">${l.slice(0,3)}</text>`});$(id).innerHTML=o+'</svg>'}
 function page2(){if(!S2.y)return;const A={},MM=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 for(const r of R){if(r[0].slice(0,4)!==S2.y||(S2.t.size&&!S2.t.has(r[1]))||(S2.s.size&&!S2.s.has(r[10]))||(S2.m.size&&!S2.m.has(r[11])))continue;const k=+r[0].slice(5,7)-1,o=A[k]||(A[k]={a:0,v:0,p:0});o.a+=r[2];o.v+=sum(r.slice(5,10));o.p+=r[3]}
 const ks=Object.keys(A).map(Number).sort((a,b)=>a-b),lab=ks.map(k=>MM[k]);
