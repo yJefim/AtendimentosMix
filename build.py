@@ -1,14 +1,28 @@
 """Gera data.enc.json (dados criptografados) a partir de dados.csv.
 Uso: pip install cryptography ; python build.py [dados.csv]
-Aceita (1) a tabela Dados completa exportada do modelo ou (2) a consulta agregada (consulta.dax).
-Pede usuários e senhas (as senhas NÃO são gravadas em lugar nenhum).
-Para remover alguém: rode de novo sem esse usuário (a chave dos dados muda)."""
+Aceita (0) o Dados.csv ORIGINAL do seu sistema (recomendado: tudo é calculado aqui, sem Power BI/DAX),
+(1) a tabela Dados exportada do modelo, (2) a consulta agregada (consulta.dax) ou (3) a consulta_unica.dax.
+Usuários ficam em usuarios.json (só no seu PC, NÃO suba ao GitHub): cadastre uma vez e rode sempre sem digitar nada.
+  python build.py                  gera o site com os usuários já cadastrados (pergunta só no 1º uso)
+  python build.py --add            cadastra/troca a senha de usuários e gera
+  python build.py --listar         lista os usuários
+  python build.py --remover nome   remove um usuário e gera (a chave dos dados é trocada a cada geração)"""
 import re, io, os, csv, json, sys, base64, hashlib, getpass, secrets, unicodedata, datetime as dt
 from collections import defaultdict
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 IT = 600000
+MINPW = 4
+_a = sys.argv[1:]; FL, POS, _i = {}, [], 0
+while _i < len(_a):
+    if _a[_i] in ('--add', '--listar'): FL[_a[_i]] = True
+    elif _a[_i] == '--remover' and _i + 1 < len(_a): FL['--remover'] = _a[_i + 1].strip().lower(); _i += 1
+    else: POS.append(_a[_i])
+    _i += 1
+UF = 'usuarios.json'
+def load_users():
+    return json.load(open(UF, encoding='utf-8')) if os.path.exists(UF) else {}
 ATENDENTES = {'Arnaldo', 'Jeferson', 'Wendel', 'Jonathan', 'Jackson', 'Eliabe', 'Mayanne', 'Ruan', 'Fabio'}  # None = todos
 b64 = lambda x: base64.b64encode(x).decode()
 def key(h):
@@ -19,7 +33,17 @@ def key(h):
 AGG = {'datainicial':'d','data':'d','atendente':'t','atendimentos':'a','promotores':'p','detratores':'x',
        'nota5':'5','nota4':'4','nota3':'3','nota2':'2','nota1':'1','sistemas':'S','motivo':'O'}
 SO = lambda v: (v or '').strip() or '(Em branco)'
-RAW = {'datainicial':'d','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M','sistemas':'S','motivo':'O'}
+RAW = {'datainicial':'d','datadesolicitacao':'ds','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M','sistemas':'S','motivo':'O',
+       'departamento':'D','status':'st','nomedocanal':'ch','horasolic':'hs','horaatend':'ha',
+       'tempodeesperaminutos':'e','tempodeatendimentominutos':'A','tempomedioderespostaminutos':'r'}
+def minseg(v):  # '17.5' ou '17,5' (minutos, com decimais) -> segundos
+    v = v.strip()
+    if ',' in v: v = v.replace('.', '').replace(',', '.')
+    return float(v) * 60
+def hora(s):
+    m = re.search(r'(?:^|[ T])(\d{1,2}):\d{2}', (s or '').strip()); return int(m.group(1)) if m else -1
+def prop(t):  # Atendente: 1ª palavra, Primeira Maiúscula (igual ao Power Query)
+    return (t.strip().split(' ')[0]).title() if t.strip() else ''
 MESES = {'janeiro':1,'fevereiro':2,'marco':3,'abril':4,'maio':5,'junho':6,'julho':7,'agosto':8,'setembro':9,'outubro':10,'novembro':11,'dezembro':12}
 def day(s):
     m = re.search(r'(\d{1,2}) de (\w+) de (\d{4})', unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode().lower())
@@ -33,7 +57,9 @@ def num(v):
     v = (v or '').strip()
     if ',' in v: v = v.replace('.', '').replace(',', '.')
     return int(float(v)) if v else 0
-path = sys.argv[1] if len(sys.argv) > 1 else 'dados.csv'
+if '--listar' in FL:
+    U0 = load_users(); print('Usuários cadastrados:', ', '.join(sorted(v['n'] for v in U0.values())) or '(nenhum)'); raise SystemExit
+path = POS[0] if POS else ('Dados.csv' if os.path.exists('Dados.csv') and not os.path.exists('dados.csv') else 'dados.csv')
 if not os.path.exists(path):
     raise SystemExit(f'Arquivo "{path}" não encontrado em {os.getcwd()}.')
 txt = open(path, encoding='utf-8-sig').read()
@@ -45,7 +71,7 @@ cab = next(rd)
 ks = [key(h) for h in cab]
 agg_cols = [AGG.get(k) for k in ks]; raw_cols = [RAW.get(k) for k in ks]
 rows, ign = [], 0
-tnames, trows, hraw = {}, [], []
+tnames, trows, hraw, tdaily = {}, [], [], []
 def hh(v):
     try: return int(float((v or '').strip()))
     except ValueError: return -1
@@ -71,6 +97,8 @@ if 'tipo' in ks:
     rows = [[i, t] + v + [s, o] for (i, t, s, o), v in sorted(acc.items())]
     hraw = [[i, t, st, mo, h1, h2, n] for (i, t, st, mo, h1, h2), n in sorted(hac.items())]
     print(f'{len(trows)} linhas de tempos | {len(hraw)} linhas de horários')
+    if hraw and not any(r[4] >= 0 or r[5] >= 0 for r in hraw):
+        print('ATENÇÃO: as colunas HoraSolic/HoraAtend do dados.csv vieram VAZIAS. Confira se o CSV foi gerado pela consulta_unica.dax inteira (cabeçalho começa com Tipo).'); hraw = []
 elif set('dtapx54321') <= set(filter(None, agg_cols)):
     print('Formato: consulta agregada')
     for r in rd:
@@ -79,22 +107,46 @@ elif set('dtapx54321') <= set(filter(None, agg_cols)):
         if not iso: ign += 1; continue
         if ATENDENTES and d['t'].strip() not in ATENDENTES: continue
         rows.append([iso, d['t'].strip()] + [num(d[k]) for k in 'apx54321'] + [SO(d.get('S')), SO(d.get('O'))])
-elif set('dtNPM') <= set(filter(None, raw_cols)):
-    print('Formato: tabela Dados completa (agregando por dia e atendente)')
-    acc = defaultdict(lambda: [0] * 8)
+elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
+    print('Formato: Dados.csv bruto / tabela Dados (tudo calculado aqui)')
+    acc, hac = defaultdict(lambda: [0] * 8), defaultdict(int)
+    tdd = defaultdict(lambda: [0, 0, 0, 0, 0, 0, 0])  # f, soma e, n e, soma A, n A, soma r, n r
+    webchat = semdata = 0
     for r in rd:
         if not any(r): continue
-        d = dict(zip(raw_cols, r)); iso = day(d.get('d', ''))
-        t = d.get('t', '').strip()
+        d = {}
+        for _c, _v in zip(raw_cols, r):
+            if _c and _c not in d: d[_c] = _v   # colunas repetidas (ex.: Status 2x): vale a 1ª
+        iso = day(d.get('d', ''))
+        t = prop(d.get('t', ''))
         if not iso or not t: ign += 1; continue
+        if (d.get('ds') or '').strip() and not day(d['ds']): semdata += 1; continue
+        if (d.get('ch') or '').strip().lower() == 'webchat': webchat += 1; continue
         if ATENDENTES and t not in ATENDENTES: continue
-        a = acc[(iso, t, SO(d.get('S')), SO(d.get('O')))]
-        if d.get('M', '').strip(): a[0] += 1
-        nps = d.get('P', '').strip().lower()
-        a[1] += nps == 'promotor'; a[2] += nps == 'detrator'
-        n = d.get('N', '').strip()
-        if n.replace('.0', '') in '12345' and n: a[3 + 5 - int(n.replace('.0', ''))] += 1
+        mot = (d.get('O') or '').strip()
+        sis = (d.get('S') or '').strip() if d.get('S') is not None and 'S' in raw_cols else (mot.split(' - ')[0].strip() if ' - ' in mot else '')
+        sis = sis.replace('Varejo Fácil', 'VarejoFácil')
+        a = acc[(iso, t, SO(sis), SO(mot))]
+        cnt = 1 if (d.get('M') or '').strip() else 0
+        a[0] += cnt
+        n = (d.get('N') or '').strip().replace('.0', '')
+        if n in ('4', '5'): a[1] += 1
+        elif n in ('1', '2', '3'): a[2] += 1
+        if n in ('1', '2', '3', '4', '5'): a[3 + 5 - int(n)] += 1
+        hs = hh(d['hs']) if d.get('hs') not in (None, '') else hora(d.get('ds'))
+        ha = hh(d['ha']) if d.get('ha') not in (None, '') else hora(d.get('d'))
+        hac[(iso, t, SO(d.get('D')), SO(mot), hs, ha)] += cnt
+        if (d.get('st') or '').strip().lower() == 'finalizado':
+            x = tdd[(iso, t)]; x[0] += 1
+            for k, (iv, ic) in {'e': (1, 2), 'A': (3, 4), 'r': (5, 6)}.items():
+                v = (d.get(k) or '').strip()
+                if v: x[iv] += minseg(v); x[ic] += 1
     rows = [[i, t] + v + [so, mo] for (i, t, so, mo), v in sorted(acc.items())]
+    hraw = [[i, t, st, mo, h1, h2, n] for (i, t, st, mo, h1, h2), n in sorted(hac.items())]
+    tdaily = [[i, t, x[0], round(x[1] / x[2]) if x[2] else None, round(x[3] / x[4]) if x[4] else None, round(x[5] / x[6]) if x[6] else None] for (i, t), x in sorted(tdd.items())]
+    print(f'{len(tdaily)} dias x atendente com tempos | {len(hraw)} linhas de horários' + (f' | {webchat} linhas Webchat ignoradas' if webchat else '') + (f' | {semdata} sem data de solicitação ignoradas' if semdata else ''))
+    if not any(r[4] is not None for r in tdaily): print('ATENÇÃO: o arquivo não tem as colunas de tempo (Tempo de Espera/Atendimento/Resposta) ou a coluna Status. A aba Tempos não terá variação diária.'); tdaily = []
+    if hraw and not any(r[4] >= 0 or r[5] >= 0 for r in hraw): print('ATENÇÃO: não achei Hora de solicitação/atendimento (confira Data de Solicitação e Data Inicial com horário).'); hraw = []
 else:
     raise SystemExit(f'Não reconheci as colunas. Preciso de: Data Inicial, Atendente, Nota do Atendimento, NPS, Nome.\nCabeçalho encontrado: {cab}')
 if not rows: raise SystemExit('Nenhuma linha válida (confira os nomes em ATENDENTES no topo do build.py).')
@@ -102,20 +154,28 @@ nomes = sorted({r[1] for r in rows})
 print(f'{len(rows)} linhas | {min(r[0] for r in rows)} a {max(r[0] for r in rows)} | {len(nomes)} atendentes: {", ".join(nomes)}' + (f' | {ign} linhas ignoradas' if ign else ''))
 print(f'{len({r[10] for r in rows})} sistemas | {len({r[11] for r in rows})} motivos encontrados')
 if {r[10] for r in rows} == {'(Em branco)'}: print('ATENÇÃO: nenhum Sistema/Motivo no arquivo. Use a tabela Dados completa (com as colunas Sistemas e Motivo), não a consulta agregada.')
-users = {}
-print('\nCadastro de acessos. A senha NÃO aparece enquanto você digita (é normal).')
-while True:
-    u = input('\nUsuário (Enter em branco = terminar): ').strip().lower()
-    if not u: break
-    if u in users: print(f'"{u}" já foi cadastrado. Informe outro nome.'); continue
-    p = getpass.getpass('Senha (mínimo 10 caracteres): ')
-    if len(p) < 10: print('Senha curta demais. Tente de novo.'); continue
-    if getpass.getpass('Repita a senha: ') != p: print('As senhas não conferem. Tente de novo.'); continue
-    users[u] = p
-    print(f'OK: "{u}" cadastrado. Digite outro usuário ou pressione Enter para terminar.')
-if not users: raise SystemExit('Nenhum usuário informado.')
+U = load_users()
+if '--remover' in FL:
+    nm = FL['--remover']; uid = hashlib.sha256(nm.encode()).hexdigest()[:16]
+    if uid in U: del U[uid]; print(f'Usuário "{nm}" removido.')
+    else: print(f'Usuário "{nm}" não existe.')
+def add_user(u, p):
+    s = secrets.token_bytes(16); k = PBKDF2HMAC(hashes.SHA256(), 32, s, IT).derive(p.encode())
+    U[hashlib.sha256(u.encode()).hexdigest()[:16]] = {'n': u, 's': b64(s), 'd': b64(k)}
+if '--add' in FL or not U:
+    print('\nCadastro de acessos (a senha NÃO aparece enquanto você digita). Mínimo de %d caracteres.' % MINPW)
+    while True:
+        u = input('\nUsuário (Enter em branco = terminar): ').strip().lower()
+        if not u: break
+        p = getpass.getpass(f'Senha (mínimo {MINPW} caracteres): ')
+        if len(p) < MINPW: print('Senha curta demais. Tente de novo.'); continue
+        if getpass.getpass('Repita a senha: ') != p: print('As senhas não conferem. Tente de novo.'); continue
+        add_user(u, p); print(f'OK: "{u}" ' + 'salvo' + '. Digite outro usuário ou pressione Enter para terminar.')
+json.dump(U, open(UF, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+if not U: raise SystemExit('Nenhum usuário cadastrado.')
+users = U
 # --- tempos (TME/TMA/TMR) opcional: tempos.csv gerado por consulta_tempos.dax ---
-tpath = sys.argv[2] if len(sys.argv) > 2 else 'tempos.csv'
+tpath = POS[1] if len(POS) > 1 else 'tempos.csv'
 if not trows and os.path.exists(tpath):
     tx = open(tpath, encoding='utf-8-sig').read()
     td = max(',;\t', key=lambda c: tx.splitlines()[0].count(c))
@@ -130,10 +190,10 @@ if not trows and os.path.exists(tpath):
         if not iso: continue
         trows.append([iso[:7], tnames.setdefault(d['t'].strip(), len(tnames)), num(d['f']), sec(d['e']), sec(d['a']), sec(d['r'])])
     print(f'{len(trows)} linhas de tempos | {len(tnames)} atendentes | {min(r[0] for r in trows)} a {max(r[0] for r in trows)}')
-elif not trows:
+elif not trows and not tdaily:
     print('Aviso: tempos.csv não encontrado, a aba Tempos ficará sem dados (use consulta_unica.dax).')
 # --- horários opcional: horarios.csv gerado por consulta_horarios.dax ---
-hpath = sys.argv[3] if len(sys.argv) > 3 else 'horarios.csv'
+hpath = POS[2] if len(POS) > 2 else 'horarios.csv'
 if not hraw and os.path.exists(hpath):
     hx = open(hpath, encoding='utf-8-sig').read()
     hd = max(',;\t', key=lambda c: hx.splitlines()[0].count(c))
@@ -153,23 +213,27 @@ if not hraw and os.path.exists(hpath):
 elif not hraw:
     print('Aviso: horarios.csv não encontrado, a aba Horários ficará sem dados (use consulta_unica.dax).')
 print('\n=== RESUMO DO QUE ENTROU NO SITE ===')
-print(f'Visão Geral/Curvas: {len(rows)} linhas   |   Tempos: {len(trows)} linhas   |   Horários: {len(hraw)} linhas')
+print(f'Visão Geral/Curvas: {len(rows)} linhas   |   Tempos: {len(trows)} mensais + {len(tdaily)} diários   |   Horários: {len(hraw)} linhas')
 if not hraw: print('ATENÇÃO: sem dados de HORÁRIOS. A aba Horários ficará vazia. Use o dados.csv gerado pela consulta_unica.dax (precisa ter a coluna Tipo).')
-if not trows: print('ATENÇÃO: sem dados de TEMPOS. A aba Tempos ficará vazia. Use o dados.csv gerado pela consulta_unica.dax (precisa ter a coluna Tipo).')
+if not trows and not tdaily: print('ATENÇÃO: sem dados de TEMPOS. A aba Tempos ficará vazia. Use o dados.csv gerado pela consulta_unica.dax (precisa ter a coluna Tipo).')
 print()
 K, iv = secrets.token_bytes(32), secrets.token_bytes(12)
 dims = [{}, {}, {}, {}]
 ix = lambda k, v: dims[k].setdefault(v, len(dims[k]))
 enc = [[r[0], ix(0, r[1])] + r[2:10] + [ix(1, r[10]), ix(2, r[11])] for r in rows]
 henc = [[r[0], ix(0, r[1]), ix(3, r[2]), ix(2, r[3]), r[4], r[5], r[6]] for r in hraw]
+if tdaily:
+    full = {n.split(' ')[0].title(): n for n in tnames}
+    tdenc = [[r[0], tnames.setdefault(full.get(r[1], r[1]), len(tnames))] + r[2:] for r in tdaily]
 payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
-if trows: payload['ta'] = list(tnames); payload['tp'] = trows
+if trows: payload['tp'] = trows
+if trows or tdaily: payload['ta'] = list(tnames)
+if tdaily: payload['td'] = tdenc
 if henc: payload['hr'] = henc; payload['st'] = list(dims[3])
 ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)
 out = {'it': IT, 'u': {}, 'i': b64(iv), 'c': b64(ct)}
-for u, p in users.items():
-    s, i = secrets.token_bytes(16), secrets.token_bytes(12)
-    k = PBKDF2HMAC(hashes.SHA256(), 32, s, IT).derive(p.encode())
-    out['u'][hashlib.sha256(u.encode()).hexdigest()[:16]] = {'s': b64(s), 'i': b64(i), 'w': b64(AESGCM(k).encrypt(i, K, None))}
+for uid, v in users.items():
+    i = secrets.token_bytes(12)
+    out['u'][uid] = {'s': v['s'], 'i': b64(i), 'w': b64(AESGCM(base64.b64decode(v['d'])).encrypt(i, K, None))}
 json.dump(out, open('data.enc.json', 'w'))
-print('OK: data.enc.json gerado para', len(users), 'usuário(s). NÃO envie o dados.csv ao GitHub.')
+print('OK: data.enc.json gerado para', len(users), 'usuário(s):', ', '.join(sorted(v['n'] for v in users.values())), '\nSuba index.html e data.enc.json ao GitHub. NÃO envie CSV nem usuarios.json.')
