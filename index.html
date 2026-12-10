@@ -75,7 +75,7 @@ const $=i=>document.getElementById(i),sum=a=>a.reduce((s,v)=>s+v,0),fmt=n=>n.toL
 pc=(a,b)=>b?a/b*100:0,ps=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
 let R=[],S={y:'',m:new Set(),f:'',t:'',a:null,v:''};
 $('go').onclick=async()=>{$('err').textContent='';let box;
-try{const r=await fetch('data.enc.json');if(!r.ok)throw 0;box=await r.json()}catch(e){$('err').textContent='Não consegui carregar o data.enc.json. Ele precisa estar na mesma pasta do index.html e o site deve ser aberto por um servidor (ex.: python -m http.server) ou pelo GitHub Pages, não por duplo clique no arquivo.';return}
+try{const r=await fetch('data.enc.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;box=await r.json()}catch(e){$('err').textContent='Não consegui carregar o data.enc.json. Ele precisa estar na mesma pasta do index.html e o site deve ser aberto por um servidor (ex.: python -m http.server) ou pelo GitHub Pages, não por duplo clique no arquivo.';return}
 let P,raw;try{[P,raw]=await unlock($('u').value,$('p').value,box)}catch(e){$('err').textContent='Usuário ou senha inválidos.';return}
 RK=new Uint8Array(raw);SS.s('pk',btoa(String.fromCharCode(...new Uint8Array(raw))));SS.s('pt',String(Date.now()));enter(P)};
 const SS={g:k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{sessionStorage.setItem(k,v)}catch(e){}},r:k=>{try{sessionStorage.removeItem(k)}catch(e){}}},IDLE=30*60*1000;
@@ -88,7 +88,7 @@ function logout(idle){SS.r('pk');SS.r('pt');if(idle)SS.s('msg','Sessão encerrad
 (async()=>{const k=SS.g('pk'),m=SS.g('msg');if(m){SS.r('msg');$('err').textContent=m}
 if(!k)return;if(Date.now()-(+SS.g('pt')||0)>IDLE){SS.r('pk');SS.r('pt');$('err').textContent='Sessão encerrada por 30 minutos de inatividade. Entre novamente.';return}
 $('login').style.visibility='hidden';
-try{const box=await(await fetch('data.enc.json')).json();RK=B(k);enter(await openData(B(k),box))}catch(e){SS.r('pk');SS.r('pt')}$('login').style.visibility=''})();
+try{const box=await(await fetch('data.enc.json?'+Date.now(),{cache:'no-store'})).json();RK=B(k);enter(await openData(B(k),box))}catch(e){SS.r('pk');SS.r('pt')}$('login').style.visibility=''})();
 $('p').onkeydown=e=>{if(e.key==='Enter')$('go').click()};
 const dec=p=>Array.isArray(p)?p.map(r=>[...r,'','']):p.r.map(r=>[r[0],p.t[r[1]],...r.slice(2,10),sn(p.s[r[10]]),p.m[r[11]]]);
 const add=(iso,n)=>{const d=new Date(iso+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
@@ -270,7 +270,7 @@ const nrm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase
 dtf=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4)+(s.length>10?' '+s.slice(11,16):''):'–',
 tfm=t=>{if(!t)return'–';const d=t.replace(/\D/g,'');return d.length>=12&&d.startsWith('55')?'+55 ('+d.slice(2,4)+') '+d.slice(4,d.length-4)+'-'+d.slice(-4):t};
 async function load7(){if(Q7)return Q7;let st='';
-try{const r=await fetch('consulta.enc.json?'+Date.now());if(!r.ok){st='off';throw 0}const box=await r.json();
+try{const r=await fetch('consulta.enc.json?'+Date.now(),{cache:'no-store'});if(!r.ok){st='off';throw 0}const box=await r.json();
 try{const k=await crypto.subtle.importKey('raw',RK,'AES-GCM',false,['decrypt']);let buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:B(box.i)},k,B(box.c));
 if(box.z)buf=await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 const rows=JSON.parse(new TextDecoder().decode(buf));Q7M=new Map();
