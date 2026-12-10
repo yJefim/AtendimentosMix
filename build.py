@@ -7,7 +7,7 @@ Usuários ficam em usuarios.json (só no seu PC, NÃO suba ao GitHub): cadastre 
   python build.py --add            cadastra/troca a senha de usuários e gera
   python build.py --listar         lista os usuários
   python build.py --remover nome   remove um usuário e gera (a chave dos dados é trocada a cada geração)"""
-import re, io, os, csv, json, sys, base64, hashlib, getpass, secrets, unicodedata, datetime as dt
+import re, io, os, csv, json, sys, base64, hashlib, getpass, secrets, unicodedata, datetime as dt, gzip
 from collections import defaultdict
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
@@ -34,12 +34,20 @@ AGG = {'datainicial':'d','data':'d','atendente':'t','atendimentos':'a','promotor
        'nota5':'5','nota4':'4','nota3':'3','nota2':'2','nota1':'1','sistemas':'S','motivo':'O'}
 SO = lambda v: (v or '').strip() or '(Em branco)'
 RAW = {'datainicial':'d','datadesolicitacao':'ds','atendente':'t','notadoatendimento':'N','nps':'P','nome':'M','sistemas':'S','motivo':'O',
-       'departamento':'D','status':'st','nomedocanal':'ch','horasolic':'hs','horaatend':'ha',
+       'departamento':'D','status':'st','protocolo':'pr','numero':'nu','documentodeidentificacao':'doc','observacoes':'obs','primeirocontato':'pc','dataultimamensagem':'um','remetenteultimamensagem':'ru','tempototalminutos':'tt','tipodeencerramento':'te','datafinal':'df','nomedocanal':'ch','horasolic':'hs','horaatend':'ha',
        'tempodeesperaminutos':'e','tempodeatendimentominutos':'A','tempomedioderespostaminutos':'r'}
 def minseg(v):  # '17.5' ou '17,5' (minutos, com decimais) -> segundos
     v = v.strip()
     if ',' in v: v = v.replace('.', '').replace(',', '.')
     return float(v) * 60
+def dtm(s):  # 'dd/mm/aaaa hh:mm:ss' -> 'aaaa-mm-dd hh:mm:ss'
+    s = (s or '').strip(); i = day(s)
+    if not i: return ''
+    m = re.search(r'(\d{1,2}):(\d{2})(?::(\d{2}))?', s)
+    return i + (' %02d:%s:%s' % (int(m.group(1)), m.group(2), m.group(3) or '00') if m else '')
+def segs(v):
+    v = (v or '').strip()
+    return round(minseg(v)) if v else None
 def hora(s):
     m = re.search(r'(?:^|[ T])(\d{1,2}):\d{2}', (s or '').strip()); return int(m.group(1)) if m else -1
 def prop(t):  # Atendente: 1ª palavra, Primeira Maiúscula (igual ao Power Query)
@@ -71,7 +79,7 @@ cab = next(rd)
 ks = [key(h) for h in cab]
 agg_cols = [AGG.get(k) for k in ks]; raw_cols = [RAW.get(k) for k in ks]
 rows, ign = [], 0
-tnames, trows, hraw, tdaily, crow = {}, [], [], [], []
+tnames, trows, hraw, tdaily, crow, reg = {}, [], [], [], [], []
 def hh(v):
     try: return int(float((v or '').strip()))
     except ValueError: return -1
@@ -135,6 +143,10 @@ elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
         elif n in ('1', '2', '3'): a[2] += 1
         if n in ('1', '2', '3', '4', '5'): a[3 + 5 - int(n)] += 1
         nome = ' '.join((d.get('M') or '').split())
+        em = (d.get('em') or '').strip()
+        reg.append([(d.get('pr') or '').strip(), dtm(d.get('ds')), dtm(d.get('d')), dtm(d.get('df')), t, (d.get('D') or '').strip(), n if n in ('1', '2', '3', '4', '5') else '',
+                    segs(d.get('e')), segs(d.get('A')), segs(d.get('r')), segs(d.get('tt')), (d.get('st') or '').strip(), mot, nome, re.sub(r'\D', '', d.get('nu') or ''),
+                    ' '.join((d.get('doc') or '').split()), ' '.join((d.get('obs') or '').split())[:160], dtm(d.get('pc')), dtm(d.get('um')), (d.get('ru') or '').strip(), (d.get('te') or '').strip()])
         if nome:
             c = cac[(iso, t, nome)]; c[0] += 1
             if n in ('1', '2', '3', '4', '5'): c[1] += 1
@@ -240,6 +252,12 @@ payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}
 if trows: payload['tp'] = trows
 if trows or tdaily: payload['ta'] = list(tnames)
 if tdaily: payload['td'] = tdenc
+if reg:
+    civ = secrets.token_bytes(12)
+    cb = gzip.compress(json.dumps(reg, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), 9)
+    json.dump({'i': b64(civ), 'c': b64(AESGCM(K).encrypt(civ, cb, None)), 'z': 1}, open('consulta.enc.json', 'w'), separators=(',', ':'))
+    print(f'consulta.enc.json: {len(reg)} atendimentos ({os.path.getsize("consulta.enc.json") // 1024} KB)')
+elif os.path.exists('consulta.enc.json'): print('ATENÇÃO: este CSV não permite a aba Consulta; o consulta.enc.json antigo NÃO combina com o novo data.enc.json (apague-o).')
 if cenc: payload['cl'] = cenc; payload['cn'] = list(cn)
 if henc: payload['hr'] = henc; payload['st'] = list(dims[3])
 ct = AESGCM(K).encrypt(iv, json.dumps(payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8'), None)

@@ -26,3 +26,6 @@ autorizados. Mesmo que o repositório/site seja público, sem a senha o arquivo 
 
 ### Alternativas (ainda funcionam)
 `consulta_unica.dax`, `consulta.dax`, `consulta_tempos.dax` e `consulta_horarios.dax` (DAX Studio) continuam aceitas pelo `build.py`.
+
+## Aba Consulta
+O `build.py` também gera `consulta.enc.json` (atendimento a atendimento: nome, telefone, documento, técnico, nota, TME/TMA/TMR…), criptografado com a mesma chave. A cada build, suba **`data.enc.json` e `consulta.enc.json` juntos** (a chave muda a cada build). Contém dados pessoais de clientes: use senhas fortes e prefira repositório privado.
