@@ -33,6 +33,7 @@ jobs:
         env:
           SURI_URL: ${{ secrets.SURI_URL }}
           SURI_TOKEN: ${{ secrets.SURI_TOKEN }}
+          SURI_START: ${{ vars.SURI_START }}
           SURI_DIAG: ${{ (github.event.inputs.diag == 'true' || vars.SURI_DIAG == '1') && '1' || '' }}
         run: python suri_sync.py
       - name: Gravar na branch homologacao

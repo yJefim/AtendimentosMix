@@ -20,6 +20,7 @@ DIAG = os.environ.get('SURI_DIAG') == '1'
 TZ = ZoneInfo('America/Sao_Paulo')
 EP = '/api/v2/attendances' if API == 'v2' else '/api/attendances'
 
+class Falhou(Exception): pass
 def call(method, path, body=None, tries=4):
     for k in range(tries):
         req = urllib.request.Request(URL + path, method=method, data=json.dumps(body).encode() if body is not None else None,
@@ -33,7 +34,7 @@ def call(method, path, body=None, tries=4):
         except Exception as e:
             err = type(e).__name__
         print(f'  tentativa {k+1} falhou ({err}) em {path}'); time.sleep(3 * (k + 1))
-    raise SystemExit(f'Não consegui chamar {path} depois de {tries} tentativas.')
+    raise Falhou(f'Não consegui chamar {path} depois de {tries} tentativas.')
 
 def months(a, b):
     y, m = a.year, a.month
@@ -45,12 +46,24 @@ def months(a, b):
 
 today = dt.datetime.now(TZ).date()
 recs = []; per = {}
-for s, e in months(START, today):
+def busca(s, e):
+    """Busca [s, e]; se a API estourar o tempo (504), divide o período ao meio até chegar em 1 dia."""
     body = {'startDate': s.isoformat(), 'endDate': e.isoformat(), 'getCurrent': False}
     if API == 'v2': body['useBusinessHours'] = False
-    js = call('POST', EP, body)
-    if not js.get('success', True) and js.get('error'): raise SystemExit(f'Erro da API em {s:%Y-%m}: {js.get("error")}')
-    data = js.get('data') or []
+    t0 = time.time()
+    try:
+        js = call('POST', EP, body, tries=2 if s < e else 4)
+    except Falhou:
+        if s >= e: raise SystemExit(f'A API não respondeu nem para um único dia ({s}).')
+        m = s + (e - s) // 2
+        print(f'  {s} a {e}: divide em duas partes')
+        return busca(s, m) + busca(m + dt.timedelta(days=1), e)
+    if not js.get('success', True) and js.get('error'): raise SystemExit(f'Erro da API em {s}: {js.get("error")}')
+    d = js.get('data') or []
+    print(f'  {s} a {e}: {len(d)} registros em {time.time()-t0:.0f}s')
+    return d
+for s, e in months(START, today):
+    data = busca(s, e)
     per[f'{s:%Y-%m}'] = len(data); recs += data
     print(f'{s:%Y-%m}: {len(data)} registros')
 print(f'TOTAL: {len(recs)} registros da API {API}')
