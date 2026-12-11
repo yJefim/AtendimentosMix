@@ -47,17 +47,6 @@ def months(a, b):
         if m > 12: y, m = y + 1, 1
 
 today = dt.datetime.now(TZ).date()
-if TESTBH:
-    import statistics as ST
-    for mes in ('2025-03', '2026-03'):
-        y, m = map(int, mes.split('-')); a = dt.date(y, m, 1); b = dt.date(y, m, calendar.monthrange(y, m)[1])
-        for flag in (False, True):
-            BH = flag
-            d = busca(a, b)
-            for c in ('waitingTime', 'attendanceTime', 'avgResponseTime', 'totalTime'):
-                v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
-                print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
-    raise SystemExit(0)
 recs = []; per = {}
 def busca(s, e):
     """Busca [s, e]; se a API estourar o tempo (504), divide o período ao meio até chegar em 1 dia."""
@@ -75,6 +64,17 @@ def busca(s, e):
     d = js.get('data') or []
     print(f'  {s} a {e}: {len(d)} registros em {time.time()-t0:.0f}s')
     return d
+if TESTBH:
+    import statistics as ST
+    for mes in ('2025-03', '2026-03'):
+        y, m = map(int, mes.split('-')); a = dt.date(y, m, 1); b = dt.date(y, m, calendar.monthrange(y, m)[1])
+        for flag in (False, True):
+            global BH; BH = flag
+            d = busca(a, b)
+            for c in ('waitingTime', 'attendanceTime', 'avgResponseTime', 'totalTime'):
+                v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
+                print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
+    raise SystemExit(0)
 for s, e in months(START, today):
     data = busca(s, e)
     per[f'{s:%Y-%m}'] = len(data); recs += data
