@@ -164,6 +164,11 @@ elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
     hraw = [[i, t, st, mo, h1, h2, n] for (i, t, st, mo, h1, h2), n in sorted(hac.items())]
     crow = [[i, t, nm] + v for (i, t, nm), v in sorted(cac.items())]
     print(f'{len(crow)} linhas dia x atendente x cliente | {len({r[2] for r in crow})} clientes')
+    tmm = defaultdict(lambda: [0] * 7)  # reserva: mensal por atendente calculado dos próprios atendimentos (usado se não houver tempos.csv)
+    for (_i, _t), _x in tdd.items():
+        _m = tmm[(_i[:7], _t)]
+        for _k in range(7): _m[_k] += _x[_k]
+    tfb = [[i[0], i[1], x[0], round(x[1] / x[2]) if x[2] else None, round(x[3] / x[4]) if x[4] else None, round(x[5] / x[6]) if x[6] else None] for i, x in sorted(tmm.items())]
     tdaily = [[i, t, x[0], round(x[1] / x[2]) if x[2] else None, round(x[3] / x[4]) if x[4] else None, round(x[5] / x[6]) if x[6] else None] for (i, t), x in sorted(tdd.items())]
     print(f'{len(tdaily)} dias x atendente com tempos | {len(hraw)} linhas de horários' + (f' | {webchat} linhas Webchat ignoradas' if webchat else '') + (f' | {semdata} sem data de solicitação ignoradas' if semdata else ''))
     if not any(r[4] is not None for r in tdaily): print('ATENÇÃO: o arquivo não tem as colunas de tempo (Tempo de Espera/Atendimento/Resposta) ou a coluna Status. A aba Tempos não terá variação diária.'); tdaily = []
@@ -246,6 +251,9 @@ henc = [[r[0], ix(0, r[1]), ix(3, r[2]), ix(2, r[3]), r[4], r[5], r[6]] for r in
 if tdaily:
     full = {n.split(' ')[0].title(): n for n in tnames}
     tdenc = [[r[0], tnames.setdefault(full.get(r[1], r[1]), len(tnames))] + r[2:] for r in tdaily]
+if tdaily and not trows and 'tfb' in globals():
+    trows = [[r[0], tnames.setdefault(full.get(r[1], r[1]), len(tnames))] + r[2:] for r in tfb]
+    print(f'tempos.csv ausente: {len(trows)} linhas mensais calculadas dos atendimentos (TME/TMA/TMR podem diferir alguns segundos da tabela oficial).')
 cn = {}
 cenc = [[r[0], cn.setdefault(r[2], len(cn)), ix(0, r[1])] + r[3:] for r in crow]
 payload = {'t': list(dims[0]), 's': list(dims[1]), 'm': list(dims[2]), 'r': enc}

@@ -1,0 +1,43 @@
+name: Suri - homologação (branch homologacao)
+# Roda a cada push na branch homologacao (e manualmente, se o arquivo existir também na main).
+# Não publica nada em produção: grava os arquivos de dados só na branch homologacao.
+on:
+  push:
+    branches: [homologacao]
+    paths: ['suri_sync.py', 'build.py', '.github/workflows/suri-homologacao.yml', 'homologacao.trigger']
+  workflow_dispatch:
+    inputs:
+      diag:
+        description: 'Só diagnóstico (não gera dados)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: suri-homologacao
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install cryptography
+      - name: Usuários (segredo)
+        env: { USUARIOS_JSON: '${{ secrets.USUARIOS_JSON }}' }
+        run: |
+          if [ -z "$USUARIOS_JSON" ]; then echo "Falta o segredo USUARIOS_JSON"; exit 1; fi
+          printf '%s' "$USUARIOS_JSON" > usuarios.json
+          python -c "import json;print('usuários:',len(json.load(open('usuarios.json'))))"
+      - name: Buscar na Suri e gerar dados
+        env:
+          SURI_URL: ${{ secrets.SURI_URL }}
+          SURI_TOKEN: ${{ secrets.SURI_TOKEN }}
+          SURI_DIAG: ${{ (github.event.inputs.diag == 'true' || vars.SURI_DIAG == '1') && '1' || '' }}
+        run: python suri_sync.py
+      - name: Gravar na branch homologacao
+        run: |
+          rm -f usuarios.json Dados.csv
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.enc.json consulta.enc.json
+          git diff --cached --quiet && echo "sem mudanças" || (git commit -m "Dados de homologação gerados pela API da Suri" && git push)
