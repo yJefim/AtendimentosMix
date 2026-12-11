@@ -38,7 +38,7 @@ jobs:
         run: |
           # flags lidos do homologacao.trigger (ex.: "teste-bh", "bh")
           grep -q 'teste-bh' homologacao.trigger && export SURI_TEST_BH=1
-          grep -qw 'bh' homologacao.trigger && export SURI_BH=1
+          grep -qw 'sem-bh' homologacao.trigger && export SURI_BH=0
           python suri_sync.py
       - name: Gravar na branch homologacao
         run: |

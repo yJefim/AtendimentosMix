@@ -17,7 +17,7 @@ if URL.endswith('/api'): URL = URL[:-4]
 API = (os.environ.get('SURI_API') or 'v2').strip().lower()
 START = dt.date.fromisoformat((os.environ.get('SURI_START') or '2024-12-01').strip())
 DIAG = os.environ.get('SURI_DIAG') == '1'
-BH = os.environ.get('SURI_BH') == '1'          # useBusinessHours (horário comercial) na v2
+BH = os.environ.get('SURI_BH') != '0'          # useBusinessHours (horário comercial) na v2: ligado por padrão (bate com o relatório da Suri)
 TESTBH = os.environ.get('SURI_TEST_BH') == '1'  # compara tempos com e sem horário comercial (só estatísticas)
 TZ = ZoneInfo('America/Sao_Paulo')
 EP = '/api/v2/attendances' if API == 'v2' else '/api/attendances'
