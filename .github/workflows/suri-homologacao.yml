@@ -35,7 +35,11 @@ jobs:
           SURI_TOKEN: ${{ secrets.SURI_TOKEN }}
           SURI_START: ${{ vars.SURI_START }}
           SURI_DIAG: ${{ (github.event.inputs.diag == 'true' || vars.SURI_DIAG == '1') && '1' || '' }}
-        run: python suri_sync.py
+        run: |
+          # flags lidos do homologacao.trigger (ex.: "teste-bh", "bh")
+          grep -q 'teste-bh' homologacao.trigger && export SURI_TEST_BH=1
+          grep -qw 'bh' homologacao.trigger && export SURI_BH=1
+          python suri_sync.py
       - name: Gravar na branch homologacao
         run: |
           rm -f usuarios.json Dados.csv

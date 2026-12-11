@@ -17,6 +17,8 @@ if URL.endswith('/api'): URL = URL[:-4]
 API = (os.environ.get('SURI_API') or 'v2').strip().lower()
 START = dt.date.fromisoformat((os.environ.get('SURI_START') or '2024-12-01').strip())
 DIAG = os.environ.get('SURI_DIAG') == '1'
+BH = os.environ.get('SURI_BH') == '1'          # useBusinessHours (horário comercial) na v2
+TESTBH = os.environ.get('SURI_TEST_BH') == '1'  # compara tempos com e sem horário comercial (só estatísticas)
 TZ = ZoneInfo('America/Sao_Paulo')
 EP = '/api/v2/attendances' if API == 'v2' else '/api/attendances'
 
@@ -45,11 +47,22 @@ def months(a, b):
         if m > 12: y, m = y + 1, 1
 
 today = dt.datetime.now(TZ).date()
+if TESTBH:
+    import statistics as ST
+    for mes in ('2025-03', '2026-03'):
+        y, m = map(int, mes.split('-')); a = dt.date(y, m, 1); b = dt.date(y, m, calendar.monthrange(y, m)[1])
+        for flag in (False, True):
+            BH = flag
+            d = busca(a, b)
+            for c in ('waitingTime', 'attendanceTime', 'avgResponseTime', 'totalTime'):
+                v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
+                print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
+    raise SystemExit(0)
 recs = []; per = {}
 def busca(s, e):
     """Busca [s, e]; se a API estourar o tempo (504), divide o período ao meio até chegar em 1 dia."""
     body = {'startDate': s.isoformat(), 'endDate': e.isoformat(), 'getCurrent': False}
-    if API == 'v2': body['useBusinessHours'] = False
+    if API == 'v2': body['useBusinessHours'] = BH
     t0 = time.time()
     try:
         js = call('POST', EP, body, tries=2 if s < e else 4)
