@@ -69,7 +69,7 @@ if TESTBH:
     for mes in ('2025-03', '2026-03'):
         y, m = map(int, mes.split('-')); a = dt.date(y, m, 1); b = dt.date(y, m, calendar.monthrange(y, m)[1])
         for flag in (False, True):
-            global BH; BH = flag
+            BH = flag
             d = busca(a, b)
             for c in ('waitingTime', 'attendanceTime', 'avgResponseTime', 'totalTime'):
                 v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
