@@ -144,7 +144,9 @@ CT = {1: 'WhatsApp', 2: 'Webchat', 0: 'Facebook'}
 HEAD = ['Status', 'Data de Solicitação', 'Data Inicial', 'Data Final', 'Atendente', 'Cód Vendedor', 'Departamento', 'Nota do Atendimento', 'Tempo de Espera (minutos)', 'Tempo de Atendimento (minutos)', 'Tempo Médio de Resposta (minutos)', 'Tempo total (minutos)', 'Tipo de encerramento', 'Protocolo', 'Motivo', 'Nome', 'Email', 'Número', 'Nome do Canal', 'Gênero', 'Id do Canal', 'Documento de Identificação', 'Empresa', 'Tipo do Canal', 'Observações', 'Primeiro Contato', 'Tags', 'Data última mensagem', 'Remetente última mensagem', 'Número do pedido', 'SKUs', 'Produtos', 'Valor total', 'Status', 'UF', 'Tipo de entrega', 'Tipo de pagamento']
 with open('Dados.csv', 'w', encoding='utf-8-sig', newline='') as f:
     w = csv.writer(f); w.writerow(HEAD)
+    sem_enc = 0
     for r in recs:
+        if not r.get('endDate'): sem_enc += 1; continue   # igual ao painel da Suri: só etapas encerradas (transferidas/em andamento ficam de fora)
         u = r.get('user') or {}
         g = str(r.get('surveyGrade') or '').strip(); g = g if g in ('1', '2', '3', '4', '5') else ''
         tot = r.get('totalTime')
@@ -156,5 +158,5 @@ with open('Dados.csv', 'w', encoding='utf-8-sig', newline='') as f:
                re.sub(r'\D', '', u.get('phone') or ''), u.get('channelName') or '', '', u.get('channelId') or '', u.get('identificationDocument') or '', '',
                CT.get(u.get('channelType'), ''), u.get('note') or '', '', '', '', '', '', '', '', '', '', '', '', '']
         w.writerow(row)
-print('Dados.csv gerado a partir da API.')
-sys.exit(subprocess.call([sys.executable, 'build.py', 'Dados.csv']))
+print(f'Dados.csv gerado a partir da API ({sem_enc} etapas sem encerramento ignoradas, como no painel da Suri).')
+sys.exit(subprocess.call([sys.executable, 'build.py', 'Dados.csv'], env={**os.environ, 'BUILD_DIA_FINAL': '1'}))

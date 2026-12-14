@@ -23,6 +23,7 @@ while _i < len(_a):
 UF = 'usuarios.json'
 def load_users():
     return json.load(open(UF, encoding='utf-8')) if os.path.exists(UF) else {}
+DIA_FINAL = os.environ.get('BUILD_DIA_FINAL') == '1'  # usado pela integração com a API da Suri
 ATENDENTES = {'Arnaldo', 'Jeferson', 'Wendel', 'Jonathan', 'Jackson', 'Eliabe', 'Mayanne', 'Ruan', 'Fabio'}  # None = todos
 b64 = lambda x: base64.b64encode(x).decode()
 def key(h):
@@ -126,7 +127,8 @@ elif {'d', 't', 'N', 'M'} <= set(filter(None, raw_cols)):
         d = {}
         for _c, _v in zip(raw_cols, r):
             if _c and _c not in d: d[_c] = _v   # colunas repetidas (ex.: Status 2x): vale a 1ª
-        iso = day(d.get('d', ''))
+        iso = day(d.get('df') or '') if DIA_FINAL else None   # API Suri: etapa encerrada conta no dia do encerramento (igual ao painel da Suri)
+        iso = iso or day(d.get('d', ''))
         t = prop(d.get('t', ''))
         if not iso or not t: ign += 1; continue
         if (d.get('ds') or '').strip() and not day(d['ds']): semdata += 1; continue
