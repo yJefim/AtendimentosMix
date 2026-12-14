@@ -1,3 +1,13 @@
+# Produção: dados direto da API da Suri
+
+Desde 14/12/2026 o site (branch `main`) usa os dados da API da Suri. O workflow `.github/workflows/suri-diario.yml` roda todo dia às 05:41 (Fortaleza), busca os atendimentos, gera `data.enc.json` + `consulta.enc.json` e publica na `main`. Para atualizar na hora: Actions > "Suri - atualização diária (produção)" > Run workflow.
+
+Regras (iguais ao painel da Suri): só etapas encerradas, contadas no dia do encerramento; tempos em horário de atendimento. Orleandro e Priscila ficam fora (lista ATENDENTES no build.py).
+
+A versão anterior (CSV exportado manualmente) está guardada na branch `backup-producao-csv`.
+
+---
+
 # Homologação: dados direto da API da Suri
 
 Esta branch (`homologacao`) NÃO altera o site em produção (branch `main`).

@@ -1,0 +1,43 @@
+name: Suri - atualização diária (produção)
+# Busca os atendimentos direto na API da Suri uma vez por dia e publica no site (branch main).
+# Também roda quando suri_sync.py, build.py ou este arquivo mudam na main, e manualmente (Actions > Run workflow).
+on:
+  schedule:
+    - cron: '41 8 * * *'   # todo dia às 05:41 (horário de Fortaleza/Brasília)
+  push:
+    branches: [main]
+    paths: ['suri_sync.py', 'build.py', '.github/workflows/suri-diario.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: suri-producao
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install cryptography
+      - name: Usuários (segredo)
+        env: { USUARIOS_JSON: '${{ secrets.USUARIOS_JSON }}' }
+        run: |
+          if [ -z "$USUARIOS_JSON" ]; then echo "Falta o segredo USUARIOS_JSON"; exit 1; fi
+          printf '%s' "$USUARIOS_JSON" > usuarios.json
+          python -c "import json;print('usuários:',len(json.load(open('usuarios.json'))))"
+      - name: Buscar na Suri e gerar dados
+        env:
+          SURI_URL: ${{ secrets.SURI_URL }}
+          SURI_TOKEN: ${{ secrets.SURI_TOKEN }}
+          SURI_START: ${{ vars.SURI_START }}
+        run: python suri_sync.py
+      - name: Publicar no site (main)
+        run: |
+          rm -f usuarios.json Dados.csv
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.enc.json consulta.enc.json
+          if git diff --cached --quiet; then echo "sem mudanças"; exit 0; fi
+          git commit -m "Dados atualizados pela API da Suri ($(TZ=America/Fortaleza date '+%d/%m/%Y %H:%M'))"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push && exit 0; sleep 5; done; exit 1
