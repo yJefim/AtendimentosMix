@@ -77,51 +77,29 @@ if TESTBH:
                 print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
     raise SystemExit(0)
 if TESTMSG:
-    ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T')
-    def forma(v, d=0):
-        if isinstance(v, dict): return {k: forma(x, d+1) for k, x in v.items()} if d < 3 else 'dict'
-        if isinstance(v, list): return [forma(v[0], d+1), f'... {len(v)} itens'] if v else []
-        if isinstance(v, str): return v if ISO.match(v) else f'<str {len(v)}>'
-        return v
-    ate = busca(today - dt.timedelta(days=4), today)
-    print('atendimentos recentes:', len(ate))
-    print('chaves do atendimento:', sorted(ate[0].keys()) if ate else None)
-    print('chaves de user:', sorted((ate[0].get('user') or {}).keys()) if ate else None)
-    fins = [r for r in ate if r.get('endDate') and (r.get('user') or {}).get('id')][:3]
-    print('com user.id:', sum(1 for r in ate if (r.get('user') or {}).get('id')), 'de', len(ate))
-    for n, r in enumerate(fins, 1):
-        uid = r['user']['id']
-        print(f'--- contato {n}: atendimento {r.get("startDate")} -> {r.get("endDate")} | tipo id: {type(uid).__name__} len {len(str(uid))}')
-        for path in (f'/api/contacts/{uid}/messages',):
-            try:
-                req = urllib.request.Request(URL + path, headers={'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json'})
-                t0 = time.time()
-                with urllib.request.urlopen(req, timeout=120) as resp: raw = resp.read()
-                js = json.loads(raw.decode('utf-8'))
-            except urllib.error.HTTPError as e:
-                print(f'  {path.replace(str(uid), "<id>")}: HTTP {e.code} {e.read()[:200]!r}'); continue
-            print(f'  resposta: {len(raw)} bytes em {time.time()-t0:.1f}s; topo: {type(js).__name__} {sorted(js.keys()) if isinstance(js, dict) else ""}')
-            msgs = js
-            if isinstance(js, dict):
-                for k in ('data', 'messages', 'items', 'result'):
-                    if isinstance(js.get(k), list): msgs = js[k]; break
-                    if isinstance(js.get(k), dict):
-                        for k2 in ('messages', 'items', 'data'):
-                            if isinstance(js[k].get(k2), list): msgs = js[k][k2]; break
-                print('  campos do topo (sem listas):', {k: forma(v) for k, v in js.items() if not isinstance(v, list)})
-            if not isinstance(msgs, list): print('  formato não reconhecido:', forma(js)); continue
-            print('  mensagens:', len(msgs))
-            if msgs:
-                print('  forma da 1ª mensagem:', json.dumps(forma(msgs[0]), ensure_ascii=False)[:1500])
-                cnt = Counter(); en = {}
-                for m in msgs:
-                    for k, v in m.items():
-                        cnt[k] += v not in (None, '', [], {})
-                        if isinstance(v, (bool, int)) or (isinstance(v, str) and len(v) <= 12 and not ISO.match(v)): en.setdefault(k, Counter())[str(v)] += 1
-                print('  campos preenchidos:', dict(cnt))
-                print('  valores curtos (enums):', {k: c.most_common(6) for k, c in en.items() if len(c) <= 8})
-                ds = sorted(v for m in msgs for k, v in m.items() if isinstance(v, str) and ISO.match(v) and 'date' in k.lower() or k in ('time', 'timestamp', 'createdAt', 'sentAt'))
-                if ds: print('  datas das mensagens: de', ds[0], 'até', ds[-1])
+    def msgs_de(uid, lim):
+        req = urllib.request.Request(f'{URL}/api/contacts/{uid}/messages?limit={lim}', headers={'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json'})
+        t0 = time.time()
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp: raw = resp.read()
+        except urllib.error.HTTPError as e: return None, f'HTTP {e.code}', 0
+        return (json.loads(raw.decode('utf-8')).get('data') or []), len(raw), time.time() - t0
+    def p(x): return dt.datetime.fromisoformat(x.replace('Z', '+00:00')) if x else None
+    amostras = [('recente', busca(today - dt.timedelta(days=4), today)), ('2025-03', busca(dt.date(2025, 3, 10), dt.date(2025, 3, 11))), ('2026-06', busca(dt.date(2026, 6, 15), dt.date(2026, 6, 15)))]
+    for nome, ate in amostras:
+        fins = [r for r in ate if r.get('endDate') and (r.get('user') or {}).get('id')][:3]
+        for n, r in enumerate(fins, 1):
+            uid = r['user']['id']; ini, fim = p(r.get('requestDate') or r.get('startDate')), p(r.get('endDate'))
+            print(f'--- {nome} #{n}: atendimento {ini:%Y-%m-%d %H:%M} -> {fim:%Y-%m-%d %H:%M}')
+            for lim in (100, 100000):
+                ms, b, t = msgs_de(uid, lim)
+                if ms is None: print(f'   limit={lim}: {b}'); continue
+                ds = sorted(p(m.get('createdDate')) for m in ms if m.get('createdDate'))
+                den = [m for m in ms if m.get('createdDate') and ini <= p(m['createdDate']) <= fim + dt.timedelta(minutes=2)]
+                print(f'   limit={lim}: {len(ms)} msgs, {b} bytes, {t:.1f}s; de {ds[0]:%Y-%m-%d} até {ds[-1]:%Y-%m-%d}' if ds else f'   limit={lim}: {len(ms)} msgs')
+                print(f'      dentro do atendimento: {len(den)} | tipos: {dict(Counter(m.get("type") for m in den))} | com protocolo: {sum(1 for m in ms if (m.get("custom") or {}).get("protocol"))} | anexos: {sum(1 for m in den if m.get("attachment"))} | conteúdo: {dict(Counter(c.get("type") for m in den for c in (m.get("content") or [])))}')
+                pr = {(m.get('custom') or {}).get('protocol') for m in ms} - {None, ''}
+                if pr: print('      protocolo do atendimento aparece nas mensagens?', r.get('protocol') in pr)
     raise SystemExit(0)
 for s, e in months(START, today):
     data = busca(s, e)
