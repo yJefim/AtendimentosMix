@@ -40,6 +40,7 @@ jobs:
           grep -q 'teste-bh' homologacao.trigger && export SURI_TEST_BH=1
           grep -q 'teste-msg' homologacao.trigger && export SURI_TEST_MSG=1
           grep -qw 'sem-bh' homologacao.trigger && export SURI_BH=0
+          P=$(grep -o 'teste-per [0-9,-]*' homologacao.trigger | cut -d' ' -f2); [ -n "$P" ] && export SURI_TEST_PER=$P
           python suri_sync.py
       - name: Gravar na branch homologacao
         run: |

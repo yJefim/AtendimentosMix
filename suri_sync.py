@@ -76,6 +76,14 @@ if TESTBH:
                 v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
                 print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
     raise SystemExit(0)
+if os.environ.get('SURI_TEST_PER'):
+    a, b = [dt.date.fromisoformat(x) for x in os.environ['SURI_TEST_PER'].split(',')]
+    d = busca(a, b); fin = [r for r in d if r.get('endDate')]
+    print('TESTE período', a, b, '| linhas', len(d), '| finalizadas', len(fin))
+    print('TESTE finalizadas por canal', Counter(((r.get('user') or {}).get('channelName'), (r.get('user') or {}).get('channelType')) for r in fin).most_common())
+    print('TESTE finalizadas sem atendente', sum(1 for r in fin if not r.get('attendantName')), '| por endType', Counter(r.get('endType') for r in fin))
+    print('TESTE por atendente', Counter(r.get('attendantName') for r in fin).most_common())
+    raise SystemExit(0)
 if TESTMSG:
     def msgs_de(uid, lim):
         req = urllib.request.Request(f'{URL}/api/contacts/{uid}/messages?limit={lim}', headers={'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json'})
