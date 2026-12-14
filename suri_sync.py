@@ -19,6 +19,7 @@ START = dt.date.fromisoformat((os.environ.get('SURI_START') or '2024-12-01').str
 DIAG = os.environ.get('SURI_DIAG') == '1'
 BH = os.environ.get('SURI_BH') != '0'          # useBusinessHours (horário comercial) na v2: ligado por padrão (bate com o relatório da Suri)
 TESTBH = os.environ.get('SURI_TEST_BH') == '1'  # compara tempos com e sem horário comercial (só estatísticas)
+TESTMSG = os.environ.get('SURI_TEST_MSG') == '1'  # testa o endpoint de mensagens (só estrutura, sem texto)
 TZ = ZoneInfo('America/Sao_Paulo')
 EP = '/api/v2/attendances' if API == 'v2' else '/api/attendances'
 
@@ -74,6 +75,53 @@ if TESTBH:
             for c in ('waitingTime', 'attendanceTime', 'avgResponseTime', 'totalTime'):
                 v = [float(r[c]) for r in d if r.get(c) not in (None, '')]
                 print(f'TESTE {mes} BH={flag} {c}: n={len(v)} media={ST.mean(v) if v else 0:.2f} mediana={ST.median(v) if v else 0:.2f} (min)')
+    raise SystemExit(0)
+if TESTMSG:
+    ISO = re.compile(r'^\d{4}-\d{2}-\d{2}T')
+    def forma(v, d=0):
+        if isinstance(v, dict): return {k: forma(x, d+1) for k, x in v.items()} if d < 3 else 'dict'
+        if isinstance(v, list): return [forma(v[0], d+1), f'... {len(v)} itens'] if v else []
+        if isinstance(v, str): return v if ISO.match(v) else f'<str {len(v)}>'
+        return v
+    ate = busca(today - dt.timedelta(days=4), today)
+    print('atendimentos recentes:', len(ate))
+    print('chaves do atendimento:', sorted(ate[0].keys()) if ate else None)
+    print('chaves de user:', sorted((ate[0].get('user') or {}).keys()) if ate else None)
+    fins = [r for r in ate if r.get('endDate') and (r.get('user') or {}).get('id')][:3]
+    print('com user.id:', sum(1 for r in ate if (r.get('user') or {}).get('id')), 'de', len(ate))
+    for n, r in enumerate(fins, 1):
+        uid = r['user']['id']
+        print(f'--- contato {n}: atendimento {r.get("startDate")} -> {r.get("endDate")} | tipo id: {type(uid).__name__} len {len(str(uid))}')
+        for path in (f'/api/contacts/{uid}/messages',):
+            try:
+                req = urllib.request.Request(URL + path, headers={'Authorization': 'Bearer ' + TOKEN, 'Accept': 'application/json'})
+                t0 = time.time()
+                with urllib.request.urlopen(req, timeout=120) as resp: raw = resp.read()
+                js = json.loads(raw.decode('utf-8'))
+            except urllib.error.HTTPError as e:
+                print(f'  {path.replace(str(uid), "<id>")}: HTTP {e.code} {e.read()[:200]!r}'); continue
+            print(f'  resposta: {len(raw)} bytes em {time.time()-t0:.1f}s; topo: {type(js).__name__} {sorted(js.keys()) if isinstance(js, dict) else ""}')
+            msgs = js
+            if isinstance(js, dict):
+                for k in ('data', 'messages', 'items', 'result'):
+                    if isinstance(js.get(k), list): msgs = js[k]; break
+                    if isinstance(js.get(k), dict):
+                        for k2 in ('messages', 'items', 'data'):
+                            if isinstance(js[k].get(k2), list): msgs = js[k][k2]; break
+                print('  campos do topo (sem listas):', {k: forma(v) for k, v in js.items() if not isinstance(v, list)})
+            if not isinstance(msgs, list): print('  formato não reconhecido:', forma(js)); continue
+            print('  mensagens:', len(msgs))
+            if msgs:
+                print('  forma da 1ª mensagem:', json.dumps(forma(msgs[0]), ensure_ascii=False)[:1500])
+                cnt = Counter(); en = {}
+                for m in msgs:
+                    for k, v in m.items():
+                        cnt[k] += v not in (None, '', [], {})
+                        if isinstance(v, (bool, int)) or (isinstance(v, str) and len(v) <= 12 and not ISO.match(v)): en.setdefault(k, Counter())[str(v)] += 1
+                print('  campos preenchidos:', dict(cnt))
+                print('  valores curtos (enums):', {k: c.most_common(6) for k, c in en.items() if len(c) <= 8})
+                ds = sorted(v for m in msgs for k, v in m.items() if isinstance(v, str) and ISO.match(v) and 'date' in k.lower() or k in ('time', 'timestamp', 'createdAt', 'sentAt'))
+                if ds: print('  datas das mensagens: de', ds[0], 'até', ds[-1])
     raise SystemExit(0)
 for s, e in months(START, today):
     data = busca(s, e)
